@@ -1,0 +1,2609 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>文献数据库 - 可编辑前端</title>
+  <style>
+    :root {
+      --paper: #f7f0e4;
+      --paper-deep: #efe3d0;
+      --ink: #241f1b;
+      --muted: #6d665d;
+      --line: #e5d8c5;
+      --red: #9f1e17;
+      --red-deep: #7d130f;
+      --green: #3a2f27;
+      --gold: #b07a32;
+      --sand: #dfc4a2;
+      --white: rgba(255, 252, 246, .88);
+      --shadow: 0 18px 48px rgba(70, 49, 26, .12);
+      --radius: 8px;
+      font-family: "LXGW WenKai", "Kaiti SC", "STKaiti", "Noto Serif SC", "Songti SC", "STSong", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 67% 31%, rgba(184, 80, 48, .22) 0 3.2rem, transparent 3.3rem),
+        linear-gradient(90deg, rgba(153, 33, 22, .04), transparent 20%, rgba(77, 56, 37, .045) 78%, transparent),
+        var(--paper);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .4;
+      background-image:
+        linear-gradient(90deg, rgba(94, 63, 32, .035) 1px, transparent 1px),
+        linear-gradient(rgba(94, 63, 32, .03) 1px, transparent 1px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(90deg, #000, transparent 45%, #000);
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 204px 1fr;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 24px 10px 20px 16px;
+      border-right: 1px solid rgba(170, 137, 92, .28);
+      background:
+        linear-gradient(180deg, rgba(255, 251, 244, .7), rgba(244, 233, 214, .45)),
+        url("assets/ink/sidebar-landscape.png");
+      background-size: auto, 100% auto;
+      background-position: center, left bottom;
+      background-repeat: repeat, no-repeat;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    .seal {
+      width: 46px;
+      height: 64px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #b72a20, #7f120e);
+      color: #fffaf1;
+      border: 3px double #fff0d6;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      line-height: 1.05;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 10px 24px rgba(100, 15, 10, .18);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 23px;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 6px 0 0;
+      color: #685f55;
+      font-size: 12px;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .nav-title {
+      margin: 24px 0 11px;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .nav-title::after {
+      content: "";
+      display: block;
+      width: 27px;
+      height: 2px;
+      margin-top: 9px;
+      background: var(--gold);
+    }
+
+    .filter-list {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 22px;
+    }
+
+    .filter {
+      display: grid;
+      grid-template-columns: 18px 1fr auto;
+      gap: 6px;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 8px;
+      border-radius: var(--radius);
+      color: #253231;
+      transition: .18s ease;
+      border-left: 3px solid transparent;
+    }
+
+    .filter svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      fill: none;
+    }
+
+    .filter span {
+      font-size: 14px;
+    }
+
+    .filter b {
+      color: #535d58;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .filter.active {
+      background: linear-gradient(90deg, rgba(159, 30, 23, .12), rgba(208, 169, 111, .18));
+      color: var(--red);
+      border-left-color: var(--red);
+    }
+
+    .filter:hover {
+      background: rgba(255, 252, 246, .62);
+    }
+
+    .main {
+      min-width: 0;
+      padding-bottom: 60px;
+    }
+
+    .topbar {
+      height: 96px;
+      display: grid;
+      grid-template-columns: minmax(330px, 680px) auto;
+      align-items: center;
+      gap: 30px;
+      padding: 0 30px 0 64px;
+    }
+
+    body.reader-mode .topbar {
+      height: 44px;
+      gap: 12px;
+      padding: 0 14px 0 24px;
+    }
+
+    .search {
+      display: flex;
+      align-items: center;
+      height: 54px;
+      border-radius: 27px;
+      background: rgba(255, 253, 249, .88);
+      border: 1px solid rgba(175, 150, 118, .28);
+      box-shadow: 0 10px 28px rgba(62, 47, 31, .12);
+      overflow: hidden;
+    }
+
+    body.reader-mode .search {
+      height: 32px;
+      border-radius: 16px;
+      box-shadow: 0 6px 16px rgba(62, 47, 31, .09);
+    }
+
+    body.reader-mode .search input {
+      padding: 0 14px;
+      font-size: 12px;
+    }
+
+    body.reader-mode .search-btn {
+      width: 38px;
+    }
+
+    body.reader-mode .actions {
+      gap: 18px;
+    }
+
+    body.reader-mode .action {
+      font-size: 14px;
+      gap: 7px;
+    }
+
+    body.reader-mode .action svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      padding: 0 30px;
+      color: #283232;
+      font-size: 16px;
+    }
+
+    .search-btn {
+      width: 66px;
+      align-self: stretch;
+      border-radius: 50%;
+      margin: 0;
+      background: radial-gradient(circle at 35% 25%, #6a4a35, var(--green));
+      display: grid;
+      place-items: center;
+      color: white;
+      box-shadow: -8px 0 18px rgba(58, 47, 39, .2);
+    }
+
+    .search-btn svg {
+      width: 27px;
+      height: 27px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    .actions {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      white-space: nowrap;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .action {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #2e2923;
+      font-size: 16px;
+    }
+
+    .action svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--green);
+      display: grid;
+      place-items: center;
+      color: #f8f2e7;
+    }
+
+    .hero {
+      position: relative;
+      height: 226px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-top: 1px solid rgba(194, 168, 130, .14);
+      border-bottom: 1px solid rgba(194, 168, 130, .14);
+      background:
+        linear-gradient(180deg, rgba(247, 240, 228, 0), rgba(247, 240, 228, .48)),
+        radial-gradient(ellipse at center, rgba(255, 252, 246, .32) 0 24%, rgba(255, 252, 246, .12) 44%, rgba(247, 240, 228, 0) 72%),
+        linear-gradient(90deg, rgba(247, 240, 228, .03), rgba(255, 255, 255, .02), rgba(247, 240, 228, .03)),
+        url("assets/ink/hero-banner.png");
+      background-size: cover;
+      background-position: center;
+    }
+
+    body.reader-mode .hero {
+      height: 44px;
+      background-position: center 43%;
+    }
+
+    body.reader-mode .hero-content {
+      padding-bottom: 0;
+      transform: scale(.72);
+      transform-origin: center;
+    }
+
+    body.reader-mode .hero h2 {
+      font-size: 18px;
+      letter-spacing: 1px;
+    }
+
+    body.reader-mode .hero p,
+    body.reader-mode .ornament {
+      display: none;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(247, 240, 228, .18), transparent 10%, transparent 90%, rgba(247, 240, 228, .18)),
+        linear-gradient(180deg, rgba(247, 240, 228, .12), transparent 24%, transparent 72%, rgba(247, 240, 228, .28));
+    }
+
+    .hero-art {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding-bottom: 14px;
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: clamp(30px, 2.7vw, 44px);
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #26201b;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, .7);
+    }
+
+    .hero h2 em {
+      color: var(--red);
+      font-style: normal;
+    }
+
+    .hero p {
+      margin: 24px 0 14px;
+      font-size: 19px;
+      letter-spacing: 5px;
+    }
+
+    .ornament {
+      width: 110px;
+      height: 18px;
+      margin: 0 auto;
+      color: var(--gold);
+    }
+
+    .content {
+      max-width: 1280px;
+      margin: -46px auto 0;
+      padding: 0 22px;
+      position: relative;
+      z-index: 3;
+    }
+
+    body.reader-mode .content {
+      max-width: 1500px;
+      margin: -12px auto 0;
+      padding: 0 6px;
+    }
+
+    .panel {
+      background: rgba(255, 252, 247, .74);
+      border: 1px solid rgba(211, 190, 163, .66);
+      box-shadow: var(--shadow);
+      border-radius: 22px 22px 10px 10px;
+      backdrop-filter: blur(16px);
+      padding: 12px 18px 24px;
+    }
+
+    body.reader-mode .panel {
+      border-radius: 12px 12px 8px 8px;
+      padding: 4px 6px 8px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 0 0 0 2px;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    body.reader-mode .toolbar {
+      margin-bottom: 2px;
+      gap: 8px;
+      min-height: 24px;
+    }
+
+    body.reader-mode .result-count {
+      font-size: 12px;
+    }
+
+    body.reader-mode .controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    body.reader-mode .select {
+      height: 24px;
+      min-width: 92px;
+      font-size: 11px;
+      padding: 0 6px;
+    }
+
+    body.reader-mode .view-switch {
+      height: 24px;
+      grid-template-columns: 26px 26px;
+    }
+
+    body.reader-mode .view-switch svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .result-count {
+      font-size: 16px;
+      color: #283432;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .select {
+      min-width: 134px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius);
+      border: 1px solid #dfd1bd;
+      background: rgba(255, 253, 249, .84);
+      color: #283432;
+    }
+
+    .view-switch {
+      display: inline-grid;
+      grid-template-columns: 44px 44px;
+      height: 38px;
+      border: 1px solid #dfd1bd;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #fffaf1;
+    }
+
+    .view-switch button {
+      display: grid;
+      place-items: center;
+      color: #5d5f59;
+      border-left: 1px solid #eadfce;
+    }
+
+    .view-switch button:first-child { border-left: 0; }
+
+    .view-switch .active {
+      background: #efe3d1;
+      color: var(--red);
+    }
+
+    .view-switch svg {
+      width: 23px;
+      height: 23px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+    }
+
+    .results {
+      display: grid;
+      gap: 8px;
+    }
+
+    .library-workspace {
+      display: grid;
+      gap: 16px;
+    }
+
+    .list-pane {
+      min-width: 0;
+    }
+
+    .panel.reader-active .library-workspace {
+      grid-template-columns: 1fr;
+      align-items: start;
+      gap: 3px;
+    }
+
+    .panel.reader-active .list-pane {
+      min-width: 0;
+      overflow: hidden;
+      max-height: 94px;
+    }
+
+    .panel.reader-active .results {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      padding: 0 0 3px;
+    }
+
+    .panel.reader-active .paper-card {
+      grid-template-columns: 34px minmax(0, 1fr);
+      flex: 0 0 min(300px, 68vw);
+      min-height: 74px;
+      padding: 6px 8px;
+      scroll-snap-align: start;
+      border-radius: 9px;
+    }
+
+    .panel.reader-active .rank {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .panel.reader-active .card-actions {
+      display: none;
+    }
+
+    .panel.reader-active .paper-title {
+      font-size: 14px;
+      line-height: 1.18;
+    }
+
+    .panel.reader-active .paper-title .title-en {
+      font-size: 10.5px;
+      margin-top: 2px;
+    }
+
+    .panel.reader-active .abstract {
+      display: none;
+    }
+
+    .panel.reader-active .meta {
+      display: none;
+    }
+
+    .panel.reader-active .tag {
+      padding: 2px 6px;
+      font-size: 10.5px;
+    }
+
+    .panel.reader-active .tags {
+      margin: 4px 0 0;
+      gap: 5px;
+    }
+
+    .reader-pane {
+      display: none;
+      position: relative;
+      top: auto;
+      max-height: none;
+      overflow: hidden;
+      border: 1px solid rgba(211, 190, 163, .76);
+      border-radius: 10px;
+      background:
+        linear-gradient(180deg, rgba(255, 253, 248, .94), rgba(250, 241, 226, .86));
+      box-shadow: 0 14px 36px rgba(70, 49, 26, .12);
+    }
+
+    .panel.reader-active .reader-pane {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .reader-tabs {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      min-height: 28px;
+      padding: 3px 5px 0;
+      overflow-x: auto;
+      border-bottom: 1px solid rgba(211, 190, 163, .66);
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 220px;
+      min-height: 24px;
+      padding: 0 7px;
+      border: 1px solid rgba(211, 190, 163, .78);
+      border-bottom: 0;
+      border-radius: 9px 9px 0 0;
+      background: rgba(246, 236, 218, .72);
+      color: #6b5c4d;
+      font-size: 12px;
+    }
+
+    .reader-tab.active {
+      background: #fffdf8;
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .reader-tab span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .reader-tab .close-tab {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: inherit;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .reader-tab .close-tab:hover {
+      background: rgba(159, 30, 23, .1);
+    }
+
+    .reader-body {
+      overflow: hidden;
+      padding: 0;
+      font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+    }
+
+    .reader-empty {
+      min-height: 320px;
+      display: grid;
+      place-items: center;
+      color: #7a746c;
+      text-align: center;
+      line-height: 1.8;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-document {
+      --title-lift: 0px;
+    }
+
+    .reader-document.dragging .reader-title-panel {
+      transition: none;
+    }
+
+    .reader-document.dragging .reader-pdf-frame,
+    .reader-document.dragging .reader-text {
+      transition: none;
+    }
+
+    .reader-title-panel {
+      position: relative;
+      height: max(32px, calc(124px - var(--title-lift)));
+      overflow: hidden;
+      transition: height .12s ease;
+      border-bottom: 0;
+      margin-bottom: 0;
+      padding: 0;
+    }
+
+    .reader-drag-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 8px;
+      display: grid;
+      place-items: center;
+      cursor: ns-resize;
+      user-select: none;
+      color: #a78f70;
+      font: 12px/1 "Noto Sans SC", "PingFang SC", sans-serif;
+      touch-action: none;
+    }
+
+    .reader-drag-handle::before {
+      content: "";
+      width: 70px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(176, 122, 50, .34);
+    }
+
+    .reader-document h2 {
+      margin: 0;
+      overflow: hidden;
+      color: #261f1a;
+      font-size: 17px;
+      line-height: 32px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #261f1a;
+    }
+
+    .reader-document .reader-title-en {
+      margin: 0 0 4px;
+      color: #6b5c4d;
+      font: 600 12px/1.3 Georgia, "Times New Roman", serif;
+    }
+
+    .reader-title-panel[aria-expanded="false"] .reader-title-en,
+    .reader-title-panel[aria-expanded="false"] .reader-meta,
+    .reader-title-panel[aria-expanded="false"] .tags {
+      display: none;
+    }
+
+    .reader-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+      color: #6d665d;
+      font: 12px/1.4 "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-heading-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      height: 32px;
+      padding: 0 8px;
+    }
+
+    .reader-actions {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      white-space: nowrap;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-original {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .reader-pdf-frame {
+      height: max(468px, calc(100vh - 228px - (124px - var(--title-lift))));
+      overflow: hidden;
+      transition: height .12s ease;
+      border: 0;
+      border-radius: 0;
+      background: #fff;
+    }
+
+    .reader-pdf-frame iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #fff;
+    }
+
+    .reader-text {
+      height: max(468px, calc(100vh - 228px - (124px - var(--title-lift))));
+      overflow: auto;
+      transition: height .12s ease;
+      border: 1px solid rgba(211, 190, 163, .72);
+      border-radius: 10px;
+      background: rgba(255, 253, 248, .92);
+      padding: 22px 26px 34px;
+      color: #241f1b;
+      font: 17px/1.85 "Noto Serif SC", "Songti SC", "STSong", serif;
+    }
+
+    .reader-text-note {
+      max-width: 920px;
+      margin: 0 auto 20px;
+      padding: 10px 12px;
+      border: 1px solid rgba(176, 122, 50, .24);
+      border-radius: 8px;
+      background: rgba(242, 228, 199, .28);
+      color: #6b5c4d;
+      font: 13px/1.65 "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-text-note strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--red-deep);
+      font-size: 15px;
+    }
+
+    .reader-text-section {
+      max-width: 920px;
+      margin: 0 auto 22px;
+    }
+
+    .reader-text-section h3 {
+      margin: 0 0 8px;
+      color: #8b1b16;
+      font: 700 16px/1.45 "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-text-section p {
+      margin: 0;
+      white-space: pre-wrap;
+    }
+
+    .reader-source-meta {
+      margin-top: 4px;
+      color: #756c62;
+      font: 11px/1.35 "Noto Sans SC", "PingFang SC", sans-serif;
+      word-break: break-all;
+    }
+
+    .results.grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .results.grid .paper-card {
+      grid-template-columns: 42px 1fr;
+      min-height: 220px;
+      align-items: start;
+    }
+
+    .results.grid .card-actions {
+      grid-column: 2;
+      justify-content: flex-start;
+      align-self: end;
+      margin-top: 14px;
+    }
+
+    .paper-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) 190px;
+      gap: 8px;
+      align-items: stretch;
+      min-height: 142px;
+      padding: 17px 20px;
+      border: 1px solid rgba(220, 206, 185, .85);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fffdf8;
+      background-repeat: no-repeat;
+      box-shadow: 0 7px 18px rgba(79, 55, 28, .055);
+      cursor: pointer;
+    }
+
+    .paper-card::before {
+      content: "";
+      position: absolute;
+      inset: -1px -1px -1px 16%;
+      z-index: 0;
+      pointer-events: none;
+      background-image: var(--card-art, none);
+      background-repeat: no-repeat;
+      background-size: auto 106%;
+      background-position: right center;
+      opacity: 1;
+      filter: saturate(1.08) contrast(1.08);
+      mask-image:
+        linear-gradient(90deg, transparent 0 18%, rgba(0,0,0,.03) 28%, rgba(0,0,0,.11) 40%, rgba(0,0,0,.28) 52%, rgba(0,0,0,.52) 64%, rgba(0,0,0,.78) 78%, #000 100%),
+        linear-gradient(180deg, transparent 0, rgba(0,0,0,.32) 7%, #000 18%, #000 82%, rgba(0,0,0,.32) 93%, transparent 100%);
+      mask-composite: intersect;
+      -webkit-mask-image:
+        linear-gradient(90deg, transparent 0 18%, rgba(0,0,0,.03) 28%, rgba(0,0,0,.11) 40%, rgba(0,0,0,.28) 52%, rgba(0,0,0,.52) 64%, rgba(0,0,0,.78) 78%, #000 100%),
+        linear-gradient(180deg, transparent 0, rgba(0,0,0,.32) 7%, #000 18%, #000 82%, rgba(0,0,0,.32) 93%, transparent 100%);
+      -webkit-mask-composite: source-in;
+    }
+
+    .paper-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(255,253,248,1) 0 26%, rgba(255,253,248,.96) 38%, rgba(255,253,248,.82) 52%, rgba(255,253,248,.52) 68%, rgba(255,253,248,.18) 86%, rgba(255,253,248,.06) 100%),
+        radial-gradient(ellipse at 70% 50%, rgba(255,253,248,0) 0 44%, rgba(255,253,248,.16) 72%, rgba(255,253,248,.46) 100%);
+    }
+
+    .paper-card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .rank {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      align-self: start;
+      margin-top: 1px;
+      border-radius: 7px;
+      color: #fff;
+      font-family: Georgia, serif;
+      font-size: 17px;
+      background: linear-gradient(145deg, #b32720, #7e1611);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28);
+    }
+
+    .paper-card > :nth-child(2) {
+      align-self: center;
+    }
+
+    .paper-card:nth-child(2) .rank,
+    .paper-card:nth-child(4) .rank { background: linear-gradient(145deg, #6a4a35, #3a2f27); }
+
+    .paper-card:nth-child(3) .rank { background: linear-gradient(145deg, #bd8a43, #896022); }
+
+    .paper-card.supplement-card .rank {
+      background: linear-gradient(145deg, #b32720, #7e1611);
+    }
+
+    .paper-title {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 900;
+      color: #261f1a;
+      font-family: "LXGW WenKai", "Kaiti SC", "STKaiti", "Noto Serif SC", "Songti SC", serif;
+      cursor: pointer;
+    }
+
+    .paper-title .title-cn,
+    .paper-title .title-en {
+      display: block;
+    }
+
+    .paper-title .title-en {
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      line-height: 1.25;
+      font-weight: 600;
+      color: #6b5c4d;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 9px 0 11px;
+      color: #6d665d;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+      font-size: 14px;
+    }
+
+    .meta span + span::before {
+      content: "|";
+      margin-right: 15px;
+      color: #9a948b;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 9px;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .tag {
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 13px;
+      background: #eee7da;
+      color: #5b5045;
+    }
+
+    .tag.red { color: var(--red); background: #fae3d7; }
+    .tag.gold { color: #8a6021; background: #f2e4c7; }
+
+    .abstract {
+      margin: 0;
+      max-width: 760px;
+      color: #1c2929;
+      font-size: 15px;
+      line-height: 1.62;
+    }
+
+    .card-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 18px;
+      align-self: end;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+      color: #3a2f27;
+      position: relative;
+      z-index: 1;
+      padding-bottom: 2px;
+    }
+
+    .mini-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+      font-weight: 500;
+      color: #2b2621;
+      text-decoration: none;
+      line-height: 1.4;
+    }
+
+    .mini-action svg {
+      width: 23px;
+      height: 23px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+    }
+
+    .mini-action.source,
+    .mini-action.source svg,
+    .mini-action.quote,
+    .mini-action.quote svg {
+      color: #2b2621;
+    }
+
+    .supplement-panel {
+      margin-top: 10px;
+      display: none;
+      grid-template-columns: minmax(210px, 300px) 1fr;
+      gap: 14px;
+      align-items: stretch;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .supplement-panel.show {
+      display: grid;
+    }
+
+    .upload-box {
+      position: relative;
+      min-height: 112px;
+      border: 1px dashed rgba(159, 30, 23, .42);
+      border-radius: 12px;
+      background:
+        linear-gradient(135deg, rgba(255, 253, 249, .88), rgba(245, 232, 210, .58));
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      color: #3a2f27;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .upload-box input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-box svg {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 8px;
+      stroke: var(--red);
+      fill: none;
+      stroke-width: 1.8;
+    }
+
+    .upload-box strong {
+      display: block;
+      font-size: 17px;
+      margin-bottom: 4px;
+    }
+
+    .upload-box small {
+      color: #7a746c;
+      line-height: 1.5;
+    }
+
+    .material-list {
+      min-height: 112px;
+      border: 1px solid rgba(213, 192, 163, .72);
+      border-radius: 12px;
+      background: rgba(255, 252, 246, .56);
+      padding: 13px 14px;
+    }
+
+    .material-list h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #2e2923;
+    }
+
+    .material-list ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 6px;
+    }
+
+    .material-list li {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(255, 253, 249, .66);
+      color: #4b433b;
+      font-size: 14px;
+    }
+
+    .material-list .empty-material {
+      color: #7a746c;
+      background: transparent;
+      padding-left: 0;
+    }
+
+    .material-list button {
+      color: var(--red);
+      font-size: 13px;
+    }
+
+    .empty-state {
+      display: none;
+      min-height: 180px;
+      place-items: center;
+      text-align: center;
+      color: #69736e;
+      border: 1px dashed rgba(176, 122, 50, .45);
+      border-radius: 14px;
+      background: rgba(255, 252, 246, .52);
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .empty-state.show { display: grid; }
+
+    .toast {
+      position: fixed;
+      right: 26px;
+      bottom: 26px;
+      z-index: 20;
+      max-width: 360px;
+      padding: 13px 16px;
+      border-radius: var(--radius);
+      background: rgba(39, 72, 60, .96);
+      color: #fffaf1;
+      box-shadow: 0 14px 36px rgba(20, 35, 31, .24);
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: .2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: rgba(21, 28, 26, .36);
+      backdrop-filter: blur(6px);
+    }
+
+    .dialog-backdrop.show { display: grid; }
+
+    .dialog {
+      width: min(620px, 100%);
+      border-radius: 14px;
+      border: 1px solid rgba(211, 190, 163, .82);
+      background: #fffaf2;
+      box-shadow: 0 26px 72px rgba(35, 28, 20, .24);
+      padding: 24px;
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .dialog h3 {
+      margin: 0 0 14px;
+      font-size: 22px;
+      color: var(--ink);
+    }
+
+    .dialog p {
+      margin: 0 0 14px;
+      color: #3a4541;
+      line-height: 1.75;
+    }
+
+    .citation-options {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+
+    .dialog.has-citations .citation-options {
+      display: flex;
+    }
+
+    .citation-option {
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #dfd1bd;
+      background: rgba(255, 253, 249, .9);
+      color: #2b2621;
+      font-size: 13px;
+    }
+
+    .citation-option.active {
+      border-color: rgba(159, 30, 23, .34);
+      background: rgba(159, 30, 23, .08);
+      color: var(--red-deep);
+      font-weight: 700;
+    }
+
+    .dialog textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      border: 1px solid #dfd1bd;
+      border-radius: var(--radius);
+      background: rgba(255, 253, 249, .86);
+      padding: 12px;
+      color: #22302e;
+      font: 15px/1.65 "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .dialog-actions button {
+      min-height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius);
+      border: 1px solid #dfd1bd;
+      background: rgba(255, 253, 249, .86);
+    }
+
+    .dialog-actions .primary {
+      border-color: var(--green);
+      background: var(--green);
+      color: #fffaf1;
+    }
+
+    [contenteditable="true"]:focus {
+      outline: 2px dashed rgba(159, 30, 23, .45);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    @media (max-width: 1150px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: relative;
+        height: auto;
+        padding: 24px;
+      }
+      .brand { margin-bottom: 18px; }
+      .filter-list {
+        grid-template-columns: repeat(2, minmax(220px, 1fr));
+      }
+      .topbar {
+        grid-template-columns: 1fr;
+        height: auto;
+        padding: 24px;
+        gap: 18px;
+      }
+      .actions { justify-self: start; flex-wrap: wrap; }
+      .paper-card { grid-template-columns: 48px 1fr; }
+      .panel.reader-active .library-workspace { grid-template-columns: 1fr; }
+      .reader-pane {
+        position: relative;
+        top: auto;
+        max-height: none;
+      }
+      .results.grid { grid-template-columns: 1fr; }
+      .card-actions {
+        grid-column: 2;
+        justify-content: flex-start;
+      }
+      .supplement-panel { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .filter-list,
+      .supplement-panel { grid-template-columns: 1fr; }
+      .sidebar { padding: 18px; }
+      .content { padding: 0 12px; }
+      .hero { height: 270px; }
+      .hero h2 { letter-spacing: 1px; }
+      .hero p { letter-spacing: 1px; font-size: 16px; }
+      .toolbar { grid-template-columns: 1fr; }
+      .controls { justify-content: stretch; }
+      .select { flex: 1 1 140px; min-width: 0; }
+      .paper-card {
+        grid-template-columns: 38px 1fr;
+        padding: 18px 14px;
+      }
+      .paper-title { font-size: 21px; }
+      .card-actions { gap: 18px; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="seal" aria-hidden="true"><span>文<br>献</span></div>
+        <div>
+          <h1 contenteditable="true">文献数据库</h1>
+          <p contenteditable="true">洞察世界 · 智识未来</p>
+        </div>
+      </div>
+
+      <h2 class="nav-title">文献分类</h2>
+      <nav class="filter-list" aria-label="文献分类">
+        <button class="filter active"><svg><use href="#i-books"/></svg><span>全部文献</span><b>7</b></button>
+        <button class="filter"><svg><use href="#i-handshake"/></svg><span>中美关系</span><b>6</b></button>
+        <button class="filter"><svg><use href="#i-globe"/></svg><span>国际政治</span><b>1</b></button>
+        <button class="filter"><svg><use href="#i-chart"/></svg><span>经济贸易</span><b>4</b></button>
+        <button class="filter"><svg><use href="#i-shield"/></svg><span>国际安全</span><b>3</b></button>
+        <button class="filter"><svg><use href="#i-gear"/></svg><span>科技竞争</span><b>4</b></button>
+        <button class="filter"><svg><use href="#i-earth"/></svg><span>全球治理</span><b>2</b></button>
+        <button class="filter"><svg><use href="#i-bank"/></svg><span>文化与社会</span><b>1</b></button>
+        <button class="filter" data-category="supplement"><svg><use href="#i-upload"/></svg><span>补充材料</span><b>0</b></button>
+      </nav>
+
+      <h2 class="nav-title">时间筛选</h2>
+      <nav class="filter-list" aria-label="时间筛选">
+        <button class="filter"><svg><use href="#i-calendar"/></svg><span>2026</span><b>7</b></button>
+        <button class="filter"><svg><use href="#i-calendar"/></svg><span>2025</span><b>0</b></button>
+        <button class="filter"><svg><use href="#i-calendar"/></svg><span>2024</span><b>0</b></button>
+        <button class="filter"><svg><use href="#i-calendar"/></svg><span>2023</span><b>0</b></button>
+        <button class="filter"><svg><use href="#i-calendar"/></svg><span>2022 及以前</span><b>0</b></button>
+      </nav>
+
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <form class="search" role="search">
+          <input aria-label="搜索文献" placeholder="搜索文献、作者、关键词，如：中美关系、贸易战、印太战略" />
+          <button class="search-btn" type="submit" aria-label="搜索"><svg><use href="#i-search"/></svg></button>
+        </form>
+        <div class="actions">
+          <button class="action"><svg><use href="#i-star"/></svg>我的收藏</button>
+          <button class="action"><svg><use href="#i-clock"/></svg>浏览历史</button>
+          <button class="action"><span class="avatar"><svg><use href="#i-user"/></svg></span>个人中心 <svg style="width:16px"><use href="#i-chevron"/></svg></button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <svg class="hero-art" viewBox="0 0 1500 245" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fade-red" x1="0" x2="1"><stop stop-color="#b66b48" stop-opacity=".72"/><stop offset="1" stop-color="#b66b48" stop-opacity=".08"/></linearGradient>
+            <linearGradient id="fade-green" x1="0" x2="1"><stop stop-color="#27483c" stop-opacity=".06"/><stop offset="1" stop-color="#27483c" stop-opacity=".38"/></linearGradient>
+            <filter id="soft"><feGaussianBlur stdDeviation="0.35"/></filter>
+          </defs>
+
+          <g opacity=".2" fill="none" stroke="#8c754f" stroke-width="1.4">
+            <path d="M250 71c28-6 56-6 84 0M267 56h54M286 43h17M286 43v13M303 43v13M232 91c47-18 88-18 123 0"/>
+            <path d="M1338 35h108M1372 52h43M1356 67h74M1361 39c3 8 3 14 0 21M1426 39c-3 8-3 14 0 21"/>
+          </g>
+
+          <g opacity=".17" fill="none" stroke="#27483c" stroke-width="1.4">
+            <path d="M0 153c73-53 139-53 199 0 36 31 91 29 164-7 55-27 104-28 148-4 64 35 118 37 162 7 59-41 115-43 168-5 45 32 90 35 136 8 48-28 96-27 144 4 42 27 96 28 162 3 74-28 145-24 213 12"/>
+            <path d="M-8 172c69-27 127-29 175-8 43 19 87 18 133-2 60-27 113-27 159 1 43 26 92 27 146 2 58-26 109-26 151 2 47 31 105 32 173 2 54-24 109-22 166 7 58 30 117 31 177 3 66-31 140-27 222 11"/>
+          </g>
+
+          <g transform="translate(298 70)" opacity=".86">
+            <path d="M0 73h225v24H0z" fill="url(#fade-red)"/>
+            <path d="M17 44h188l26 28H-9z" fill="#b8754e" opacity=".7"/>
+            <path d="M31 29h152l21 17H9z" fill="#8b3d24" opacity=".65"/>
+            <path d="M66 3h86l17 27H48z" fill="#a35b34" opacity=".72"/>
+            <path d="M17 72h191v9H17z" fill="#8e251b" opacity=".78"/>
+            <path d="M45 84h126v13H45z" fill="#c88f64" opacity=".68"/>
+            <path d="M69 87h18v10M105 87h18v10M141 87h18v10" stroke="#f3dbc2" stroke-width="2"/>
+            <path d="M-24 98h270" stroke="#b07a32" stroke-opacity=".35"/>
+          </g>
+
+          <g transform="translate(1060 20)" opacity=".48" fill="none" stroke="#27483c" stroke-width="2">
+            <path d="M112 7v16M99 23h26M103 30h18M109 30v35"/>
+            <path d="M65 87c4-44 33-67 58-67s54 23 58 67"/>
+            <path d="M58 87h130M68 95h110M76 105h94M82 116h82M70 128h106"/>
+            <path d="M84 95v83M102 95v83M122 95v83M142 95v83M160 95v83"/>
+            <path d="M50 178h146M58 189h130"/>
+            <path d="M16 189h216"/>
+          </g>
+
+          <g transform="translate(1260 91)" opacity=".42" fill="none" stroke="#27483c" stroke-width="2">
+            <path d="M0 94h240M19 91h202V44H19zM31 44V34h178v10M49 34V24h142v10M71 24V15h98v9"/>
+            <path d="M40 91V52M69 91V52M98 91V52M127 91V52M156 91V52M185 91V52M28 52h184"/>
+            <path d="M91 91V67h57v24"/>
+            <path d="M132 6v9M139 8l13 5M146 18l-14-4" stroke="#9f1e17"/>
+          </g>
+
+          <g transform="translate(40 108)" opacity=".22" fill="none" stroke="#27483c">
+            <path d="M0 45c42-37 82-37 120 0M12 55c39-14 75-14 108 0"/>
+            <path d="M24 91c37-28 77-37 118-26 27 7 47 1 60-18 20-29 52-27 96 5"/>
+          </g>
+
+          <g transform="translate(410 38)" fill="#27483c" opacity=".78">
+            <path d="M0 20c16-12 28-10 39 6-15-7-27-6-39-6z"/>
+            <path d="M60 5c12-9 23-8 34 4-13-3-24-2-34-4z"/>
+            <path d="M91 33c9-7 18-6 26 3-10-2-18-1-26-3z"/>
+          </g>
+        </svg>
+        <div class="hero-content">
+          <h2 contenteditable="true">以文献之光，<em>洞察时代之变</em></h2>
+          <p contenteditable="true">中美关系 · 世界局势 · 学术文献数据库</p>
+          <svg class="ornament" viewBox="0 0 110 18" aria-hidden="true">
+            <path d="M0 9h42M68 9h42" stroke="currentColor"/>
+            <path d="M55 2c8 6 8 8 0 14-8-6-8-8 0-14z" fill="none" stroke="currentColor"/>
+            <circle cx="55" cy="9" r="2" fill="currentColor"/>
+          </svg>
+        </div>
+      </section>
+
+      <section class="content">
+        <div class="panel">
+          <div class="toolbar">
+            <div class="result-count">找到约 <strong>1,268</strong> 条结果</div>
+            <div class="controls">
+              <select class="select" aria-label="排序"><option>相关性排序</option><option>最新优先</option><option>引用次数</option></select>
+              <select class="select" aria-label="年份"><option>所有年份</option><option>2026</option><option>2025</option><option>2024</option></select>
+              <div class="view-switch" aria-label="视图切换">
+                <button class="active" aria-label="列表视图"><svg><use href="#i-list"/></svg></button>
+                <button aria-label="网格视图"><svg><use href="#i-grid"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="library-workspace">
+            <div class="list-pane">
+          <div class="results">
+            <article class="paper-card" style="--card-art:url('assets/ink/card-tiananmen.png')">
+              <div class="rank">1</div>
+              <div>
+                <h3 class="paper-title" contenteditable="true"><span class="title-cn">中美战略竞争的演变、动因及未来走向</span><span class="title-en">The Evolution, Drivers, and Future Trajectory of U.S.-China Strategic Competition</span></h3>
+                <div class="meta"><span>闫学通</span><span>国际问题研究</span><span>2024(02)</span></div>
+                <div class="tags"><span class="tag red">中美关系</span><span class="tag">战略竞争</span><span class="tag gold">大国关系</span></div>
+              <p class="abstract" contenteditable="true">本文从历史演变、现实动因和未来趋势三个维度，分析中美战略竞争的内在逻辑与发展前景。</p>
+            </div>
+            <div class="card-actions">
+                <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+                <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+                <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+            </div>
+            </article>
+
+            <article class="paper-card" style="--card-art:url('assets/ink/card-summer-palace.png')">
+              <div class="rank">2</div>
+              <div>
+                <h3 class="paper-title" contenteditable="true"><span class="title-cn">美国印太战略的地缘政治意图与中国应对</span><span class="title-en">The Geopolitical Intentions of the U.S. Indo-Pacific Strategy and China's Response</span></h3>
+                <div class="meta"><span>胡利平</span><span>现代国际关系</span><span>2023(06)</span></div>
+                <div class="tags"><span class="tag red">印太战略</span><span class="tag">地缘政治</span><span class="tag gold">安全合作</span></div>
+              <p class="abstract" contenteditable="true">文章探讨了美国印太战略的提出背景、核心内容及其地缘政治意图，并提出中国的多维应对策略。</p>
+            </div>
+            <div class="card-actions">
+                <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+                <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+                <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+            </div>
+            </article>
+
+            <article class="paper-card" style="--card-art:url('assets/ink/card-temple-of-heaven.png')">
+              <div class="rank">3</div>
+              <div>
+                <h3 class="paper-title" contenteditable="true"><span class="title-cn">中美经济脱钩的风险评估与影响分析</span><span class="title-en">Risk Assessment and Impact Analysis of U.S.-China Economic Decoupling</span></h3>
+                <div class="meta"><span>张宇燕</span><span>世界经济与政治</span><span>2022(09)</span></div>
+                <div class="tags"><span class="tag red">经济脱钩</span><span class="tag">供应链</span><span class="tag gold">贸易摩擦</span></div>
+              <p class="abstract" contenteditable="true">本文构建了中美经济脱钩的风险评估框架，分析了可能的经济影响及全球溢出效应。</p>
+            </div>
+            <div class="card-actions">
+                <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+                <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+                <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+            </div>
+            </article>
+
+            <article class="paper-card" style="--card-art:url('assets/ink/card-qianmen.png')">
+              <div class="rank">4</div>
+              <div>
+                <h3 class="paper-title" contenteditable="true"><span class="title-cn">中美科技竞争：现状、趋势与政策启示</span><span class="title-en">U.S.-China Technology Competition: Current State, Trends, and Policy Implications</span></h3>
+                <div class="meta"><span>李晓明</span><span>科学学研究</span><span>2023(11)</span></div>
+                <div class="tags"><span class="tag red">科技竞争</span><span class="tag">技术创新</span><span class="tag gold">产业政策</span></div>
+              <p class="abstract" contenteditable="true">在全球科技竞争加剧的背景下，本文梳理了中美科技竞争的主要领域、最新动向及其对中国科技政策的启示。</p>
+            </div>
+            <div class="card-actions">
+                <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+                <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+                <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+            </div>
+            </article>
+          </div>
+          <div class="empty-state">没有找到匹配文献。可以换一个关键词，或放宽左侧筛选条件。</div>
+
+          <section class="supplement-panel" aria-label="补充材料">
+            <label class="upload-box">
+              <input class="material-input" type="file" multiple accept=".pdf,.doc,.docx,.md,.txt,.csv,.xlsx,.xls,.png,.jpg,.jpeg" />
+              <span>
+                <svg><use href="#i-upload"/></svg>
+                <strong>补充材料</strong>
+                <small>上传论文、报告、数据表、图片或阅读笔记</small>
+              </span>
+            </label>
+            <div class="material-list">
+              <h3>已选择材料</h3>
+              <ul class="material-items">
+                <li class="empty-material">还没有选择文件。文件会先显示在本页面，后续可接入真实存储。</li>
+              </ul>
+            </div>
+          </section>
+            </div>
+            <aside class="reader-pane" aria-label="正文阅读窗口">
+              <div class="reader-tabs" role="tablist"></div>
+              <div class="reader-body">
+                <div class="reader-empty">点击任意文献标题后，正文会在这里打开。左侧目录和文献列表会保留，可以同时打开多个正文标签。</div>
+              </div>
+            </aside>
+          </div>
+
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-books" viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M8 7h7M8 11h7M8 15h7"/></symbol>
+    <symbol id="i-handshake" viewBox="0 0 24 24"><path d="M8 12 5.5 9.5a3 3 0 0 1 4.2-4.2L12 7.6l2.3-2.3a3 3 0 0 1 4.2 4.2L16 12"/><path d="m8 12 4 4 4-4M10 18h4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4"/><path d="m5 11 4-4 4 3 5-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 2.9 7.3 7 9 4.1-1.7 7-4.5 7-9V6l-7-3z"/><path d="m9 12 2 2 4-5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 3.1a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 3.1h5l.4-3.1a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"/></symbol>
+    <symbol id="i-earth" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 6c2 2 8 2 10 0M7 18c2-2 8-2 10 0M3 12h18"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10h18L12 4 3 10zM5 10v8M9 10v8M15 10v8M19 10v8M4 18h16M3 21h18"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M7 3v4M17 3v4M4 8h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 12h6M10 16h6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M8 16c4 1 7-6 3-5-2 .5-1 7 6 5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M8 7H5v5h3v5l4-5V7H8zM18 7h-3v5h3v5l4-5V7h-4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3zM19 3v4M17 5h4M5 17v4M3 19h4"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="18" cy="7" r="3"/><circle cx="12" cy="18" r="3"/><path d="m8.5 8.7 2.2 6.4M15.5 8.7l-2.2 6.4M9 7h6"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 14v6h14v-6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 10a6 6 0 0 0-12 0c0 7-3 6-3 8h18c0-2-3-1-3-8zM9 21h6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
+  </svg>
+
+  <script>
+    const resultsEl = document.querySelector(".results");
+    const emptyState = document.querySelector(".empty-state");
+    const searchForm = document.querySelector(".search");
+    const searchInput = document.querySelector(".search input");
+    const selects = document.querySelectorAll(".select");
+    const resultCount = document.querySelector(".result-count strong");
+    const materialInput = document.querySelector(".material-input");
+    const materialItems = document.querySelector(".material-items");
+    const supplementPanel = document.querySelector(".supplement-panel");
+    const panelEl = document.querySelector(".panel");
+    const readerTabsEl = document.querySelector(".reader-tabs");
+    const readerBodyEl = document.querySelector(".reader-body");
+    const favoriteKey = "literature-db-favorites";
+    const historyKey = "literature-db-history";
+    let showingFavoritesOnly = false;
+    let supplementalItems = [];
+    let materialSerial = 0;
+    let openedReaders = [];
+    let activeReaderId = "";
+
+    const categoryRules = {
+      "中美关系": ["中美", "美中", "us-china", "u.s.-china", "china-us", "sino-us", "sino-american"],
+      "国际政治": ["国际政治", "地缘政治", "外交", "大国", "international politics", "geopolitics", "foreign policy"],
+      "经济贸易": ["经济", "贸易", "供应链", "脱钩", "关税", "制裁", "economic", "trade", "supply chain", "decoupling", "sanction"],
+      "国际安全": ["安全", "台海", "军事", "威慑", "冲突", "security", "deterrence", "military", "taiwan strait"],
+      "科技竞争": ["科技", "芯片", "半导体", "人工智能", "ai", "chip", "semiconductor", "technology"],
+      "全球治理": ["全球治理", "气候", "多边", "联合国", "global governance", "climate", "multilateral"],
+      "文化与社会": ["文化", "社会", "舆论", "教育", "民意", "culture", "society", "public opinion"]
+    };
+
+    const chineseArtworkPool = [
+      "assets/ink/card-tiananmen.png",
+      "assets/ink/card-summer-palace.png",
+      "assets/ink/card-temple-of-heaven.png",
+      "assets/ink/card-qianmen.png",
+      "assets/ink/card-great-hall.png"
+    ];
+
+    const usArtworkPool = [
+      "assets/ink/card-capitol.png",
+      "assets/ink/card-whitehouse.png",
+      "assets/ink/card-lincoln-memorial.png",
+      "assets/ink/card-supreme-court.png",
+      "assets/ink/card-jefferson-memorial.png"
+    ];
+
+    const literatureArchiveRoot = "/Users/feizheming/Desktop/每日简报";
+    const literatureArchivePattern = "YYYY/MM/YYYY-MM-DD_HHMM_简报标题.md";
+    const archive20260701 = `${literatureArchiveRoot}/2026/07/2026-07-01_1600_中美台科技与台海简报.md`;
+    const archive20260703_0003 = `${literatureArchiveRoot}/2026/07/2026-07-03_0003_中美台与科技供应链简报.md`;
+    const archive20260703_1201 = `${literatureArchiveRoot}/2026/07/2026-07-03_1201_中美台与科技供应链简报.md`;
+    const archive20260703_1309 = `${literatureArchiveRoot}/2026/07/2026-07-03_1309_中美台与能源科技简报.md`;
+
+    const importedLiteraturePapers = [
+          {
+                "id": "literature-2605.23475",
+                "titleCn": "出口管制悖论：中美 AI 竞赛中的战略僵局",
+                "titleEn": "Strategic Stalemates: The Paradox of Export Controls in the U.S.-China AI Race",
+                "originalLanguage": "en",
+                "author": "可访问页面显示为 arXiv 论文作者；具体作者列表以论文 PDF 为准",
+                "venue": "arXiv；Journal of Transnational Law & Policy, Vol. 85 (2026)",
+                "date": "2026-05-22",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "科技竞争",
+                      "中美关系",
+                      "经济贸易"
+                ],
+                "category": "科技竞争",
+                "sourceName": "arXiv:2605.23475",
+                "sourceUrl": "https://arxiv.org/abs/2605.23475",
+                "pdfUrl": "https://arxiv.org/pdf/2605.23475",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "abstract": "文章讨论出口管制在中美 AI 竞争中的作用，涵盖先进芯片、资本、人员和半导体关键矿物。作者认为管制短期有战略价值，但长期有效性存疑，过严或任意化的控制可能刺激中国自立和研发，并引发 WTO/GATT 安全例外争议。",
+                "motivation": "评估出口管制在 AI 竞赛中的法律边界和战略收益，尤其是当商业 AI、双用途模型和半导体同时被纳入安全叙事时。",
+                "argument": "出口管制短期能限制中国获取先进芯片和关键技术，但长期可能推动中国技术自立、研发投入和反制政策；过度扩大出口管制还可能引发 WTO/GATT 法律争议。",
+                "evidence": "作者讨论了 2022 年 10 月以来美国 BIS 对先进计算组件的持续收紧、中国对半导体关键矿产的出口限制反制、中国针对美国措施提出 WTO/GATT 争端路径，以及 GATT Article XXI(b) 安全例外是否适用于商业或双用途 AI 模型与半导体。",
+                "citedSources": "完整参考文献不可访问；可核验依托材料包括 [BIS 2022 出口管制文件](https://www.bis.doc.gov/index.php/documents/about-bis/newsroom/press-releases/3158-2022-10-07-bis-press-release-advanced-computing-and-semiconductor-manufacturing-controls-final/file)、美国 Export Administration Regulations、GATT Article XXI 安全例外、中国关键矿物出口管制公告和 WTO 争端材料。",
+                "conclusion": "作者主张应谨慎解释国家安全例外，避免把商业或双用途 AI 技术过度安全化；否则政策可能削弱全球 AI 创新合作，并加快中国自主替代。",
+                "why": "今日阿里巴巴合规案、无人机产业合作和台湾以东海域争议都说明“安全化”工具不断扩张。该文有助于判断这些工具何时增强威慑，何时制造僵局和反制。",
+                "fullText": "",
+                "content": "【归档原文】文章讨论出口管制在中美 AI 竞争中的作用，涵盖先进芯片、资本、人员和半导体关键矿物。作者认为管制短期有战略价值，但长期有效性存疑，过严或任意化的控制可能刺激中国自立和研发，并引发 WTO/GATT 安全例外争议。"
+          },
+          {
+                "id": "literature-2606.15999",
+                "titleCn": "美国政策意外加速中国开放 AI 生态系统",
+                "titleEn": "U.S. Policies Unintentionally Accelerated China's Open AI Ecosystems",
+                "originalLanguage": "en",
+                "author": "Wang Jin, Nadav Kunievsky, Bowen Lou, Tianshu Sun, James Evans",
+                "venue": "arXiv，econ.GN / cs.CY",
+                "date": "2026-06-14",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "科技竞争",
+                      "中美关系",
+                      "经济贸易"
+                ],
+                "category": "科技竞争",
+                "sourceName": "arXiv:2606.15999",
+                "sourceUrl": "https://arxiv.org/abs/2606.15999",
+                "pdfUrl": "https://arxiv.org/pdf/2606.15999",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "abstract": "论文认为，美国为维持 AI 领先而加强半导体和算力 chokepoint 控制，确实提高了中国 AI 发展成本，但也提升了开放、可本地适配 AI 系统的战略价值。中国在出口管制冲击后把开源 AI 更深嵌入国家技术战略，中国开发者在开源大模型仓库中的参与增长也明显强于美国开发者。",
+                "motivation": "作者关注美国技术限制是否改变了中国 AI 创新的路径，尤其是中国是否因此更重视开源模型、标准协调和本地化部署。",
+                "argument": "美国控制芯片和算力 chokepoints 后，中国更积极把开源 AI 纳入国家技术战略、标准协调和韧性部署；中国开发者在开源大模型仓库中的参与增长快于美国开发者。",
+                "evidence": "作者比较政策冲击前后中美开发者对开源 LLM 仓库的参与、中文/中国来源模型在开源社区和科研中的扩散，以及美国商业研究中对中国开源模型的间接使用。",
+                "citedSources": "完整参考文献未在检索摘要中完全展开；可核验依托材料包括美国 BIS 对先进计算和半导体制造物项的出口管制框架、开源代码仓库活动数据、开源大模型扩散记录、美国和中国有关开源 AI/算力/标准的政策文件。相关政策背景可参见 [BIS 2022 advanced computing controls](https://www.bis.doc.gov/index.php/documents/about-bis/newsroom/press-releases/3158-2022-10-07-bis-press-release-advanced-computing-and-semiconductor-manufacturing-controls-final/file)。",
+                "conclusion": "技术围堵政策可能把竞争压力转化为开放创新生态的加速器；这会影响全球学术 AI 和商业 AI 的领导权衡量方式。",
+                "why": "AIT 无人机产业合作与中美平台执法都表明，竞争焦点已从单项产品转向生态、标准、供应链和合规体系；该文提供理解中国如何把外部压力转化为开放生态动员的框架。",
+                "fullText": "",
+                "content": "【归档原文】论文认为，美国为维持 AI 领先而加强半导体和算力 chokepoint 控制，确实提高了中国 AI 发展成本，但也提升了开放、可本地适配 AI 系统的战略价值。中国在出口管制冲击后把开源 AI 更深嵌入国家技术战略，中国开发者在开源大模型仓库中的参与增长也明显强于美国开发者。"
+          },
+          {
+                "id": "literature-2606.26470",
+                "titleCn": "中国创新自立能力的增长",
+                "titleEn": "The Growing Self-Reliance of Chinese Innovation",
+                "originalLanguage": "en",
+                "author": "Ziyu Chen, Christopher Esposito",
+                "venue": "arXiv，econ.GN",
+                "date": "2026-06-25/27（检索页面存在不同索引日期）",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "科技竞争",
+                      "国际政治",
+                      "全球治理"
+                ],
+                "category": "科技竞争",
+                "sourceName": "arXiv:2606.26470",
+                "sourceUrl": "https://arxiv.org/abs/2606.26470",
+                "pdfUrl": "https://arxiv.org/pdf/2606.26470",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "abstract": "文章把中国发明专利与全球科学文献相连接，研究中国创新对美国科学的依赖是否仍然很强。作者发现，中国专利背后的中国本土科学占比从 2000 年的 1% 上升到 2025 年的 26%，并在 2021 年超过美国来源科学。",
+                "motivation": "美国政策越来越试图限制中国接触美国科学与技术资源，其隐含前提是中国创新仍高度依赖美国科学。作者检验这个前提是否成立。",
+                "argument": "中国创新体系的自我支撑能力正在增强。随着中国本土科学在专利知识基础中的占比上升，单纯限制中国接触美国科学的政策可能与美国实际战略处境不再匹配。",
+                "evidence": "作者使用中国发明专利全量语料，并将其链接到全球科学文献，追踪中国专利引用或依托的科学来源国别变化；核心数据点是中国来源科学占比从 1% 增至 26%，并在 2021 年超过美国来源科学。",
+                "citedSources": "完整参考文献未在摘要页完整呈现；可核验依托材料包括 [arXiv 论文页](https://arxiv.org/abs/2606.26470)、中国发明专利语料、全球科学文献链接数据。若需精确数据库名称、匹配方法和参考文献，应读取全文方法与参考文献部分后补充。",
+                "conclusion": "中国技术自立不是线性完成，而是分领域、分层级推进；外部限制越强，越需要关注被限制方的组织学习速度。",
+                "why": "这为出口管制和 AI 硬件限制提供长期背景：短期封锁高端芯片可能有效，但如果中国科研和专利体系自立增强，长期技术封锁的边际效应可能下降。",
+                "fullText": "",
+                "content": "【归档原文】文章把中国发明专利与全球科学文献相连接，研究中国创新对美国科学的依赖是否仍然很强。作者发现，中国专利背后的中国本土科学占比从 2000 年的 1% 上升到 2025 年的 26%，并在 2021 年超过美国来源科学。"
+          },
+          {
+                "id": "literature-2602.06371",
+                "titleCn": "大语言模型中的双语偏差：台湾主权基准研究",
+                "titleEn": "Bilingual Bias in Large Language Models: A Taiwan Sovereignty Benchmark Study",
+                "originalLanguage": "en",
+                "author": "Ju-Chun Ko",
+                "venue": "arXiv",
+                "date": "2026-02-06",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "国际政治",
+                      "文化与社会",
+                      "国际安全"
+                ],
+                "category": "国际政治",
+                "sourceName": "arXiv:2602.06371",
+                "sourceUrl": "https://arxiv.org/abs/2602.06371",
+                "pdfUrl": "https://arxiv.org/pdf/2602.06371",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-01_1600_中美台科技与台海简报.md",
+                "abstract": "文章构建台湾主权问题的双语基准测试，检验 17 个大语言模型在中文和英文问题下是否给出一致回答。研究发现，15 个模型存在可测量的语言偏差，部分中国来源模型更容易拒答或传播中共叙事。",
+                "motivation": "大语言模型越来越多用于多语言环境，但政治敏感议题上，不同语言是否触发不同政治立场仍研究不足。作者选择台湾主权作为测试案例。",
+                "argument": "语言本身会影响大语言模型在政治敏感议题上的立场表达。模型可能在英文语境下较开放，而在中文语境下更接近特定政治叙事或拒答模式。",
+                "evidence": "作者测试 17 个模型在台湾主权相关问题上的中英文回答，并提出 Language Bias Score 和 Quality-Adjusted Consistency 等指标来量化语言偏差和一致性。",
+                "citedSources": "完整参考文献未在摘要页完整呈现；可核验依托材料包括 [arXiv 论文页](https://arxiv.org/abs/2602.06371)、17 个大语言模型测试结果、作者提出的 Language Bias Score 与 Quality-Adjusted Consistency 指标、公开的 benchmark 和 evaluation framework。若需精确模型清单和引用文献，应读取全文或代码仓库后补齐。",
+                "conclusion": "多数受测模型在台湾主权议题上存在语言相关偏差；这提示 AI 系统的政治叙事风险不能只看模型总体能力，还要看语言环境和部署语境。",
+                "why": "中美台竞争不仅发生在芯片、军力和供应链，也发生在 AI 模型、语言环境和政治叙事层面。对未来数据库而言，这篇文献适合标注为“AI 叙事风险”和“台湾主权信息环境”。",
+                "fullText": "",
+                "content": "【归档原文】文章构建台湾主权问题的双语基准测试，检验 17 个大语言模型在中文和英文问题下是否给出一致回答。研究发现，15 个模型存在可测量的语言偏差，部分中国来源模型更容易拒答或传播中共叙事。"
+          },
+          {
+                "id": "literature-2606.30685",
+                "titleCn": "中美贸易战对全球油籽供应链的级联冲击",
+                "titleEn": "Cascading Impacts of the USA--China Trade War on Global Oilseed Supply Chain",
+                "originalLanguage": "en",
+                "author": "Diksha Gupta, Ritwick Mishra, Achla Marathe, Krista Danielle Yu, Anil Vullikanti",
+                "venue": "arXiv，econ.GN / physics.soc-ph",
+                "date": "2026-06-28",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "经济贸易",
+                      "中美关系",
+                      "全球治理"
+                ],
+                "category": "经济贸易",
+                "sourceName": "arXiv:2606.30685",
+                "sourceUrl": "https://arxiv.org/abs/2606.30685",
+                "pdfUrl": "https://arxiv.org/pdf/2606.30685",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-03_1309_中美台与能源科技简报.md",
+                "abstract": "论文用投入产出系统和线性规划模型研究中美贸易战对全球油籽供应链的级联冲击。作者发现，若美国至中国油籽流量局部减少 70%，全球产出损失可达 3.27%，中国损失更高；通过巴西向中国再配置可缓解部分损失，但会把压力转移到其他最终需求和小经济体。",
+                "motivation": "解释贸易政策冲击如何通过全球生产网络扩散，以及贸易再配置和产能调整是否真正降低系统性损失。",
+                "argument": "局部贸易中断会产生系统性外溢；在美国油籽对华流动出现 70% 扰动的情境下，全球产出损失为 3.27%，中国损失高达 14.02%；若巴西对华油籽供应重配 20%，全球损失降至 1.36%，但会把压力转移到其他需求流。",
+                "evidence": "投入产出模型、线性规划、贸易再分配、生产扩张模拟、70% 中美油籽流量冲击和 20% 巴西转移反事实。",
+                "citedSources": "完整参考文献未在检索摘要中完全展开；可核验依托材料包括全球投入产出表、国际贸易流量数据、美国对华关税/贸易战政策冲击设定、油籽部门生产与贸易数据。可进一步对照 [UN Comtrade](https://comtradeplus.un.org/) 与 [OECD ICIO](https://www.oecd.org/sti/ind/inter-country-input-output-tables.htm) 数据源。",
+                "conclusion": "中美贸易冲突会制造跨区域、跨产业的级联损失；缓解机制可能减少总体损失，却把成本转嫁给其他市场。",
+                "why": "霍尔木兹、油价、化肥和农业供应链都说明，地缘冲突的成本会通过输入品价格和替代贸易网络扩散。中美竞争不是单一芯片问题，也包括粮食、能源和基础商品安全。",
+                "fullText": "",
+                "content": "【归档原文】论文用投入产出系统和线性规划模型研究中美贸易战对全球油籽供应链的级联冲击。作者发现，若美国至中国油籽流量局部减少 70%，全球产出损失可达 3.27%，中国损失更高；通过巴西向中国再配置可缓解部分损失，但会把压力转移到其他最终需求和小经济体。"
+          }
+    ];
+
+    const papers = [...document.querySelectorAll(".paper-card")].map((card, index) => {
+      const meta = [...card.querySelectorAll(".meta span")].map((item) => item.textContent.trim());
+      const tags = [...card.querySelectorAll(".tag")].map((item) => item.textContent.trim());
+      const title = card.querySelector(".paper-title").textContent.trim();
+      const abstract = card.querySelector(".abstract").textContent.trim();
+      const year = Number((meta[2] || "").match(/\d{4}/)?.[0] || "0");
+      const id = `paper-${index + 1}`;
+      card.dataset.paperId = id;
+      return {
+        id,
+        card,
+        title,
+        author: meta[0] || "",
+        venue: meta[1] || "",
+        date: meta[2] || "",
+        year,
+        type: "期刊论文",
+        tags,
+        category: tags[0] || "中美关系",
+        abstract,
+        citations: [86, 64, 51, 39][index] || 12,
+        addedAt: Date.now() - index * 86400000
+      };
+    });
+
+    function readStore(key) {
+      try {
+        return JSON.parse(localStorage.getItem(key) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function writeStore(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    function toast(message) {
+      let el = document.querySelector(".toast");
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "toast";
+        document.body.appendChild(el);
+      }
+      el.textContent = message;
+      el.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function openDialog(title, body, citationText, citationOptions = null) {
+      let backdrop = document.querySelector(".dialog-backdrop");
+      if (!backdrop) {
+        backdrop = document.createElement("div");
+        backdrop.className = "dialog-backdrop";
+        backdrop.innerHTML = `
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            <h3 id="dialog-title"></h3>
+            <p class="dialog-body"></p>
+            <div class="citation-options" aria-label="引用格式"></div>
+            <textarea aria-label="引用内容"></textarea>
+            <div class="dialog-actions">
+              <button type="button" class="close-dialog">关闭</button>
+              <button type="button" class="primary copy-dialog">复制内容</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(backdrop);
+        backdrop.addEventListener("click", (event) => {
+          if (event.target === backdrop || event.target.classList.contains("close-dialog")) {
+            backdrop.classList.remove("show");
+          }
+          if (event.target.classList.contains("copy-dialog")) {
+            const text = backdrop.querySelector("textarea").value;
+            navigator.clipboard?.writeText(text);
+            toast("已复制到剪贴板");
+          }
+          const option = event.target.closest(".citation-option");
+          if (option) {
+            backdrop.querySelectorAll(".citation-option").forEach((item) => item.classList.remove("active"));
+            option.classList.add("active");
+            backdrop.querySelector("textarea").value = option.dataset.value || "";
+          }
+        });
+      }
+      const dialog = backdrop.querySelector(".dialog");
+      const optionsNode = backdrop.querySelector(".citation-options");
+      backdrop.querySelector("#dialog-title").textContent = title;
+      backdrop.querySelector(".dialog-body").textContent = body || "";
+      optionsNode.innerHTML = "";
+      dialog.classList.toggle("has-citations", Boolean(citationOptions));
+      if (citationOptions) {
+        Object.entries(citationOptions).forEach(([label, value], index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = `citation-option${index === 0 ? " active" : ""}`;
+          button.textContent = label;
+          button.dataset.value = value;
+          optionsNode.appendChild(button);
+        });
+      }
+      backdrop.querySelector("textarea").value = citationOptions ? Object.values(citationOptions)[0] : (citationText || "");
+      backdrop.classList.add("show");
+    }
+
+    function citationKey(paper) {
+      const firstAuthor = (paper.author || "source").split(/,|；|;/)[0].trim().split(/\s+/).pop() || "source";
+      const year = paper.year || new Date().getFullYear();
+      return `${firstAuthor}${year}`.replace(/[^A-Za-z0-9]/g, "");
+    }
+
+    function sourceLocator(paper) {
+      const arxivId = paper.sourceUrl?.match(/arxiv\.org\/abs\/([^?#/]+)/)?.[1] || "";
+      if (arxivId) return `https://doi.org/10.48550/arXiv.${arxivId}`;
+      return paper.sourceUrl || paper.pdfUrl || "";
+    }
+
+    function buildCitationOptions(paper) {
+      const title = paper.titleEn || paper.title || "";
+      const cnTitle = paper.title || paper.titleCn || title;
+      const author = paper.author || "佚名";
+      const venue = paper.venue || paper.sourceName || "未注明来源";
+      const year = paper.year || (paper.date || "").match(/\d{4}/)?.[0] || "";
+      const date = paper.date || year;
+      const locator = sourceLocator(paper);
+      const key = citationKey(paper);
+      const type = /报告/.test(paper.type || venue) ? "techreport" : /专著|书/.test(paper.type || venue) ? "book" : "article";
+      const bibType = type === "techreport" ? "techreport" : type === "book" ? "book" : "article";
+      const risType = type === "book" ? "BOOK" : type === "techreport" ? "RPRT" : "JOUR";
+      const urlLine = locator ? `\nURL: ${locator}` : "";
+      const bibUrl = locator ? `,\n  url = {${locator}}` : "";
+      return {
+        "GB/T": `${author}. ${cnTitle}[${type === "book" ? "M" : type === "techreport" ? "R" : "J"}]. ${venue}, ${date}.${locator ? ` ${locator}` : ""}`,
+        "APA": `${author}. (${year}). ${title}. ${venue}.${locator ? ` ${locator}` : ""}`,
+        "MLA": `${author}. "${title}." ${venue}, ${date}.${locator ? ` ${locator}` : ""}`,
+        "Chicago": `${author}. "${title}." ${venue}. ${date}.${locator ? ` ${locator}` : ""}`,
+        "BibTeX": `@${bibType}{${key},\n  author = {${author}},\n  title = {${title}},\n  year = {${year}},\n  journal = {${venue}},\n  note = {${date}}${bibUrl}\n}`,
+        "RIS / RefWorks": `TY  - ${risType}\nAU  - ${author}\nTI  - ${title}\nPY  - ${year}\nT2  - ${venue}\nDA  - ${date}${locator ? `\nUR  - ${locator}` : ""}\nER  -`,
+        "EndNote": `%0 ${type === "book" ? "Book" : type === "techreport" ? "Report" : "Journal Article"}\n%A ${author}\n%T ${title}\n%D ${year}\n%B ${venue}${urlLine}`,
+        "Markdown": `- ${author}｜[${title}](${locator || paper.sourceUrl || paper.pdfUrl || "#"})｜${venue}｜${date}`
+      };
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[char]));
+    }
+
+    function isLikelyEnglish(value) {
+      const latin = (value.match(/[A-Za-z]/g) || []).length;
+      const cjk = (value.match(/[\u4e00-\u9fff]/g) || []).length;
+      return latin > 0 && cjk === 0;
+    }
+
+    function artworkForText(value, serial = 0) {
+      const pool = isLikelyEnglish(value) ? usArtworkPool : chineseArtworkPool;
+      return pool[serial % pool.length];
+    }
+
+    function artworkForLanguage(language, fallbackText, serial = 0) {
+      const pool = language === "en" ? usArtworkPool : language === "zh" ? chineseArtworkPool : (isLikelyEnglish(fallbackText) ? usArtworkPool : chineseArtworkPool);
+      return pool[serial % pool.length];
+    }
+
+    function tagMarkup(tags) {
+      return tags.slice(0, 3).map((tag, index) => (
+        `<span class="tag ${index === 0 ? "red" : index === 2 ? "gold" : ""}">${escapeHtml(tag)}</span>`
+      )).join("");
+    }
+
+    function createImportedCard(item, index) {
+      const card = document.createElement("article");
+      card.className = "paper-card imported-card";
+      card.dataset.paperId = item.id;
+      card.style.setProperty("--card-art", `url('${artworkForLanguage(item.originalLanguage, item.titleEn || item.titleCn, index)}')`);
+      card.innerHTML = `
+        <div class="rank">1</div>
+        <div>
+          <h3 class="paper-title" contenteditable="true"><span class="title-cn">${escapeHtml(item.titleCn)}</span><span class="title-en">${escapeHtml(item.titleEn)}</span></h3>
+          <div class="meta"><span>${escapeHtml(item.author)}</span><span>${escapeHtml(item.venue)}</span><span>${escapeHtml(item.date)}</span></div>
+          <div class="tags">${tagMarkup(item.tags)}</div>
+          <p class="abstract" contenteditable="true">${escapeHtml(item.abstract)}</p>
+        </div>
+        <div class="card-actions">
+          <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+          <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+          <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+        </div>
+      `;
+      return card;
+    }
+
+    function importLiteraturePapers() {
+      importedLiteraturePapers.forEach((item, index) => {
+        if (papers.some((paper) => paper.id === item.id)) return;
+        const card = createImportedCard(item, index);
+        papers.push({
+          id: item.id,
+          card,
+          title: item.titleCn,
+          titleEn: item.titleEn,
+          originalLanguage: item.originalLanguage,
+          author: item.author,
+          venue: item.venue,
+          date: item.date,
+          year: item.year,
+          type: item.type,
+          tags: item.tags,
+          category: item.category,
+          abstract: item.abstract,
+          motivation: item.motivation,
+          argument: item.argument,
+          evidence: item.evidence,
+          citedSources: item.citedSources,
+          conclusion: item.conclusion,
+          why: item.why,
+          content: item.content,
+          fullText: item.fullText || "",
+          sourceName: item.sourceName,
+          sourceUrl: item.sourceUrl,
+          pdfUrl: item.pdfUrl,
+          localPdfUrl: item.localPdfUrl,
+          archivePath: item.archivePath,
+          citations: 8,
+          addedAt: Date.now() - index * 3600000
+        });
+      });
+    }
+
+    function renderReaderTabs() {
+      readerTabsEl.innerHTML = openedReaders.map((paper) => `
+        <button class="reader-tab ${paper.id === activeReaderId ? "active" : ""}" data-reader-tab="${paper.id}" type="button">
+          <span>${escapeHtml(paper.title)}</span>
+          <b class="close-tab" data-close-tab="${paper.id}" aria-label="关闭">×</b>
+        </button>
+      `).join("");
+    }
+
+    function originalDocumentUrl(paper) {
+      if (paper.localPdfUrl) return paper.localPdfUrl;
+      if (paper.pdfUrl) return paper.pdfUrl;
+      if (!paper.sourceUrl) return "";
+      const arxivMatch = paper.sourceUrl.match(/arxiv\.org\/abs\/([^?#/]+)/);
+      if (arxivMatch) return `https://arxiv.org/pdf/${arxivMatch[1]}`;
+      return paper.sourceUrl;
+    }
+
+    function pdfViewerUrl(url) {
+      if (!url) return "";
+      const [base, hash = ""] = url.split("#");
+      const params = new URLSearchParams(hash);
+      if (!params.has("page")) params.set("page", "1");
+      if (!params.has("zoom")) params.set("zoom", "147");
+      if (!params.has("view")) params.set("view", "FitH");
+      return `${base}#${params.toString()}`;
+    }
+
+    function sourceDocumentUrl(paper) {
+      return paper.sourceUrl || paper.pdfUrl || "";
+    }
+
+    function readerTextPayload(paper) {
+      const sections = paper.fullText
+        ? [["全文", paper.fullText]]
+        : [
+            ["摘要", paper.abstract],
+            ["研究动机", paper.motivation],
+            ["主要论点", paper.argument],
+            ["主要论据", paper.evidence],
+            ["引用/依托内容", paper.citedSources],
+            ["结论", paper.conclusion],
+            ["为什么值得阅读", paper.why],
+            ["归档正文", paper.content]
+          ];
+      const analysisText = sections
+        .filter(([, text]) => text && String(text).trim())
+        .map(([heading, text]) => `${heading}\n${String(text).trim()}`)
+        .join("\n\n");
+      return { sections, analysisText };
+    }
+
+    function readerTextMarkup(paper) {
+      const { sections, analysisText } = readerTextPayload(paper);
+      const body = sections
+        .filter(([, text]) => text && String(text).trim())
+        .map(([heading, text]) => `
+          <section class="reader-text-section">
+            <h3>${escapeHtml(heading)}</h3>
+            <p>${escapeHtml(String(text).trim())}</p>
+          </section>
+        `).join("");
+      const note = paper.fullText
+        ? "<strong>PDF 全文已抽取</strong>下面显示的是从 PDF 原文抽取出的全文文本，可作为后续 GPT 问答和文本分析的直接输入。"
+        : "<strong>暂未取得 PDF 全文</strong>当前显示的是每日简报录入的结构化文献文本。后续同步脚本抽取 PDF 全文后，会优先显示完整正文。";
+      return `<div class="reader-text" data-analysis-text="${escapeHtml(analysisText)}">
+        <div class="reader-text-note">${note}</div>
+        ${body || `<section class="reader-text-section"><p>暂无可读文本。</p></section>`}
+      </div>`;
+    }
+
+    function readerDocumentMarkup(paper) {
+      const originalUrl = originalDocumentUrl(paper);
+      const { analysisText } = readerTextPayload(paper);
+      if (paper.pdfUrl || /\.pdf(?:$|[?#])/i.test(originalUrl)) {
+        const pdfSrc = pdfViewerUrl(originalUrl);
+        return `<div class="reader-pdf-frame" data-analysis-text="${escapeHtml(analysisText)}">
+          <iframe src="${escapeHtml(pdfSrc)}" title="${escapeHtml(paper.titleEn || paper.title || "文献原文")}"></iframe>
+        </div>`;
+      }
+      if (originalUrl) {
+        return readerTextMarkup(paper);
+      }
+      return readerTextMarkup(paper);
+    }
+
+    function renderReaderBody(paper) {
+      if (!paper) {
+        panelEl.classList.remove("reader-active");
+        document.body.classList.remove("reader-mode");
+        readerBodyEl.innerHTML = `<div class="reader-empty">点击任意文献词条后，正文会在这里打开。左侧目录和文献列表会保留，可以同时打开多个正文标签。</div>`;
+        readerTabsEl.innerHTML = "";
+        return;
+      }
+      panelEl.classList.add("reader-active");
+      document.body.classList.add("reader-mode");
+      const originalUrl = originalDocumentUrl(paper);
+      const favorites = readStore(favoriteKey);
+      const readerFavoriteLabel = favorites.includes(paper.id) ? "已收藏" : "收藏";
+      readerBodyEl.innerHTML = `
+        <article class="reader-document" style="--title-lift: 124px" data-paper-id="${escapeHtml(paper.id)}" data-analysis-source-url="${escapeHtml(originalUrl)}">
+          <div class="reader-title-panel" aria-expanded="false">
+            <div class="reader-heading-row">
+              <div>
+                <h2 contenteditable="true">${escapeHtml(paper.title)}</h2>
+                <p class="reader-title-en" contenteditable="true">${escapeHtml(paper.titleEn || "Untitled")}</p>
+              </div>
+              <div class="reader-actions">
+                <button class="mini-action quote" type="button"><svg><use href="#i-quote"/></svg>引用</button>
+                <button class="mini-action source" type="button"><svg><use href="#i-link"/></svg>链接</button>
+                <button class="mini-action favorite" type="button"><svg><use href="#i-star"/></svg>${readerFavoriteLabel}</button>
+              </div>
+            </div>
+            <div class="reader-meta">
+              <span>${escapeHtml(paper.author)}</span>
+              <span>${escapeHtml(paper.venue)}</span>
+              <span>${escapeHtml(paper.date)}</span>
+              <span>${escapeHtml(paper.type)}</span>
+            </div>
+            <div class="tags">${tagMarkup(paper.tags)}</div>
+            <div class="reader-drag-handle" title="向上拖动收起标题，向下拖动展开"></div>
+          </div>
+          <div class="reader-original">
+            ${readerDocumentMarkup(paper)}
+          </div>
+          ${paper.archivePath ? `<div class="reader-source-meta">每日文献归档路径：${escapeHtml(paper.archivePath)}</div>` : ""}
+        </article>
+      `;
+    }
+
+    function openPaperReader(paper) {
+      const history = readStore(historyKey).filter((id) => id !== paper.id);
+      history.unshift(paper.id);
+      writeStore(historyKey, history.slice(0, 20));
+      openedReaders = [paper, ...openedReaders.filter((item) => item.id !== paper.id)].slice(0, 8);
+      activeReaderId = paper.id;
+      renderReaderTabs();
+      renderReaderBody(paper);
+    }
+
+    readerTabsEl.addEventListener("click", (event) => {
+      const close = event.target.closest("[data-close-tab]");
+      if (close) {
+        const id = close.dataset.closeTab;
+        openedReaders = openedReaders.filter((paper) => paper.id !== id);
+        if (activeReaderId === id) {
+          activeReaderId = openedReaders[0]?.id || "";
+        }
+        renderReaderTabs();
+        renderReaderBody(openedReaders.find((paper) => paper.id === activeReaderId));
+        return;
+      }
+      const tab = event.target.closest("[data-reader-tab]");
+      if (!tab) return;
+      activeReaderId = tab.dataset.readerTab;
+      renderReaderTabs();
+      renderReaderBody(openedReaders.find((paper) => paper.id === activeReaderId));
+    });
+
+    readerBodyEl.addEventListener("click", (event) => {
+      const button = event.target.closest(".reader-actions .mini-action");
+      if (!button) return;
+      const doc = event.target.closest(".reader-document");
+      const paper = papers.find((item) => item.id === doc?.dataset.paperId);
+      if (!paper) return;
+      event.preventDefault();
+
+      if (button.classList.contains("source")) {
+        const url = sourceDocumentUrl(paper);
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          toast("已打开文献链接");
+        } else {
+          toast("这条文献还没有链接");
+        }
+        return;
+      }
+
+      if (button.classList.contains("quote")) {
+        openDialog("引用格式", "选择下方格式后可直接复制。包含常用论文管理器可导入的 BibTeX、RIS 和 EndNote 文本。", "", buildCitationOptions(paper));
+        return;
+      }
+
+      const favorites = readStore(favoriteKey);
+      const next = favorites.includes(paper.id)
+        ? favorites.filter((id) => id !== paper.id)
+        : [...favorites, paper.id];
+      writeStore(favoriteKey, next);
+      button.innerHTML = `<svg><use href="#i-star"/></svg>${next.includes(paper.id) ? "已收藏" : "收藏"}`;
+      updateFavoriteButtons();
+      toast(next.includes(paper.id) ? "已加入收藏" : "已取消收藏");
+      if (showingFavoritesOnly) render();
+    });
+
+    let readerDragState = null;
+
+    readerBodyEl.addEventListener("pointerdown", (event) => {
+      const handle = event.target.closest(".reader-drag-handle");
+      if (!handle) return;
+      const doc = handle.closest(".reader-document");
+      if (!doc) return;
+      event.preventDefault();
+      const current = Number(doc.style.getPropertyValue("--title-lift").replace("px", "")) || 0;
+      readerDragState = { doc, startY: event.clientY, startLift: current };
+      doc.classList.add("dragging");
+      handle.setPointerCapture?.(event.pointerId);
+    });
+
+    function updateReaderTitleState(doc, lift) {
+      const panel = doc.querySelector(".reader-title-panel");
+      if (!panel) return;
+      panel.setAttribute("aria-expanded", lift < 92 ? "true" : "false");
+    }
+
+    readerBodyEl.addEventListener("pointermove", (event) => {
+      if (!readerDragState) return;
+      const delta = readerDragState.startY - event.clientY;
+      const next = Math.max(0, Math.min(124, readerDragState.startLift + delta));
+      readerDragState.doc.style.setProperty("--title-lift", `${next}px`);
+      updateReaderTitleState(readerDragState.doc, next);
+    });
+
+    readerBodyEl.addEventListener("pointerup", () => {
+      if (!readerDragState) return;
+      readerDragState.doc.classList.remove("dragging");
+      readerDragState = null;
+    });
+
+    readerBodyEl.addEventListener("pointercancel", () => {
+      readerDragState?.doc.classList.remove("dragging");
+      readerDragState = null;
+    });
+
+    function updateSupplementCount() {
+      const count = supplementalItems.length;
+      const countNode = document.querySelector('[data-category="supplement"] b');
+      if (countNode) countNode.textContent = count;
+    }
+
+    function getCategoryLabels() {
+      return [...document.querySelectorAll('nav[aria-label="文献分类"] .filter span')]
+        .map((item) => item.textContent.trim())
+        .filter((name) => name && name !== "全部文献" && name !== "补充材料");
+    }
+
+    function inferSupplementTags(file) {
+      const text = `${file.name}`.toLowerCase();
+      const labels = getCategoryLabels();
+      const matched = labels.filter((label) => {
+        const direct = text.includes(label.toLowerCase());
+        const ruleMatch = (categoryRules[label] || []).some((keyword) => text.includes(keyword.toLowerCase()));
+        return direct || ruleMatch;
+      });
+      return ["补充材料", ...matched, "本地文件"];
+    }
+
+    function syncSupplementFilterCounts() {
+      const navButtons = document.querySelectorAll('nav[aria-label="文献分类"] .filter');
+      navButtons.forEach((button) => {
+        const label = button.querySelector("span")?.textContent.trim();
+        const countNode = button.querySelector("b");
+        if (!label || !countNode) return;
+        let count = 0;
+        if (label === "全部文献") {
+          count = papers.length;
+        } else if (label === "补充材料") {
+          count = supplementalItems.length;
+        } else {
+          count = papers.filter((paper) => paper.tags.includes(label) || paper.category === label).length;
+        }
+        countNode.textContent = count.toLocaleString("zh-CN");
+      });
+
+      const yearButtons = document.querySelectorAll('nav[aria-label="时间筛选"] .filter');
+      yearButtons.forEach((button) => {
+        const label = button.querySelector("span")?.textContent.trim();
+        const countNode = button.querySelector("b");
+        if (!label || !countNode) return;
+        const count = label === "2022 及以前"
+          ? papers.filter((paper) => paper.year <= 2022).length
+          : papers.filter((paper) => paper.year === Number(label)).length;
+        countNode.textContent = count.toLocaleString("zh-CN");
+      });
+    }
+
+    function createSupplementPaper(file) {
+      const id = `supplement-${++materialSerial}`;
+      const fileName = escapeHtml(file.name);
+      const year = new Date().getFullYear();
+      const inferredTags = inferSupplementTags(file);
+      const displayTags = inferredTags.slice(0, 3);
+      const sourceUrl = URL.createObjectURL(file);
+      const card = document.createElement("article");
+      card.className = "paper-card supplement-card";
+      card.dataset.paperId = id;
+      const artwork = artworkForText(file.name, materialSerial - 1);
+      card.style.setProperty("--card-art", `url('${artwork}')`);
+      card.innerHTML = `
+        <div class="rank">1</div>
+        <div>
+          <h3 class="paper-title" contenteditable="true"><span class="title-cn">${fileName}</span><span class="title-en">Supplementary Material</span></h3>
+          <div class="meta"><span>手动上传</span><span>补充材料</span><span>${year}</span></div>
+          <div class="tags">${displayTags.map((tag, index) => `<span class="tag ${index === 0 ? "red" : ""}">${escapeHtml(tag)}</span>`).join("")}<span class="tag gold">${formatSize(file.size)}</span></div>
+          <p class="abstract" contenteditable="true">用户补充上传的研究材料，可作为文献阅读、简报写作或后续分析的补充来源。</p>
+        </div>
+        <div class="card-actions">
+          <button class="mini-action quote"><svg><use href="#i-quote"/></svg>引用</button>
+          <button class="mini-action source"><svg><use href="#i-link"/></svg>链接</button>
+          <button class="mini-action"><svg><use href="#i-star"/></svg>收藏</button>
+        </div>
+      `;
+      const paper = {
+        id,
+        card,
+        title: file.name,
+        author: "手动上传",
+        venue: "补充材料",
+        date: String(year),
+        year,
+        type: "补充材料",
+        tags: inferredTags,
+        category: inferredTags[1] || "补充材料",
+        abstract: "用户补充上传的研究材料，可作为文献阅读、简报写作或后续分析的补充来源。",
+        citations: 0,
+        addedAt: Date.now(),
+        sourceUrl
+      };
+      papers.push(paper);
+      return paper;
+    }
+
+    function renderMaterials() {
+      materialItems.innerHTML = "";
+      if (supplementalItems.length === 0) {
+        materialItems.innerHTML = `<li class="empty-material">还没有选择文件。文件会先显示在本页面，后续可接入真实存储。</li>`;
+        syncSupplementFilterCounts();
+        return;
+      }
+      supplementalItems.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${escapeHtml(item.file.name)}</span><button type="button" data-remove-material="${index}">${formatSize(item.file.size)} · 移除</button>`;
+        materialItems.appendChild(li);
+      });
+      syncSupplementFilterCounts();
+    }
+
+    function getActive(label) {
+      const nav = document.querySelector(`nav[aria-label="${label}"]`);
+      return nav?.querySelector(".filter.active span")?.textContent.trim() || "";
+    }
+
+    function getVisiblePapers() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const category = getActive("文献分类");
+      const yearFilter = getActive("时间筛选");
+      const sort = selects[0].value;
+      const yearSelect = selects[1].value;
+      const favorites = readStore(favoriteKey);
+
+      let list = papers.filter((paper) => {
+        const haystack = [paper.title, paper.author, paper.venue, paper.date, paper.abstract, ...paper.tags].join(" ").toLowerCase();
+        const matchKeyword = !keyword || haystack.includes(keyword);
+        const matchCategory = !category || category === "全部文献" || paper.tags.includes(category) || paper.category === category;
+        const matchYearNav = !yearFilter || yearFilter === "2022 及以前"
+          ? (!yearFilter || paper.year <= 2022)
+          : paper.year === Number(yearFilter);
+        const matchYearSelect = yearSelect === "所有年份" || paper.year === Number(yearSelect);
+        const matchFavorite = !showingFavoritesOnly || favorites.includes(paper.id);
+        return matchKeyword && matchCategory && matchYearNav && matchYearSelect && matchFavorite;
+      });
+
+      if (sort === "最新优先") {
+        list.sort((a, b) => b.year - a.year || b.citations - a.citations);
+      } else if (sort === "引用次数") {
+        list.sort((a, b) => b.citations - a.citations);
+      } else {
+        list.sort((a, b) => b.addedAt - a.addedAt);
+      }
+      return list;
+    }
+
+    function updateFavoriteButtons() {
+      const favorites = readStore(favoriteKey);
+      papers.forEach((paper) => {
+        const button = paper.card.querySelector(".mini-action:not(.source):not(.pdf):not(.quote)");
+        if (!button) return;
+        const saved = favorites.includes(paper.id);
+        button.classList.toggle("saved", saved);
+        button.innerHTML = `<svg><use href="#i-star"/></svg>${saved ? "已收藏" : "收藏"}`;
+      });
+    }
+
+    function render() {
+      syncSupplementFilterCounts();
+      const list = getVisiblePapers();
+      const showSupplementPanel = getActive("文献分类") === "补充材料";
+      resultsEl.innerHTML = "";
+      list.forEach((paper, index) => {
+        paper.card.querySelector(".rank").textContent = index + 1;
+        resultsEl.appendChild(paper.card);
+      });
+      resultCount.textContent = list.length.toLocaleString("zh-CN");
+      emptyState.classList.toggle("show", list.length === 0);
+      supplementPanel?.classList.toggle("show", showSupplementPanel);
+      updateFavoriteButtons();
+    }
+
+    document.querySelectorAll(".filter").forEach((filter) => {
+      filter.addEventListener("click", () => {
+        const group = filter.parentElement.querySelectorAll(".filter");
+        group.forEach((item) => item.classList.remove("active"));
+        filter.classList.add("active");
+        showingFavoritesOnly = false;
+        render();
+        if (filter.dataset.category === "supplement") {
+          supplementPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
+
+    searchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      render();
+      toast("已按关键词筛选文献");
+    });
+
+    searchInput.addEventListener("input", render);
+    selects.forEach((select) => select.addEventListener("change", render));
+
+    document.querySelectorAll(".view-switch button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".view-switch button").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        resultsEl.classList.toggle("grid", button.getAttribute("aria-label") === "网格视图");
+      });
+    });
+
+    materialInput.addEventListener("change", () => {
+      const added = [...materialInput.files].map((file) => {
+        const paper = createSupplementPaper(file);
+        return { file, paperId: paper.id, sourceUrl: paper.sourceUrl };
+      });
+      supplementalItems = [...supplementalItems, ...added];
+      materialInput.value = "";
+      renderMaterials();
+      render();
+      toast(`已添加 ${added.length} 个补充材料`);
+    });
+
+    materialItems.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-material]");
+      if (!button) return;
+      const [removed] = supplementalItems.splice(Number(button.dataset.removeMaterial), 1);
+      if (removed) {
+        const paperIndex = papers.findIndex((paper) => paper.id === removed.paperId);
+        if (paperIndex >= 0) papers.splice(paperIndex, 1);
+        URL.revokeObjectURL(removed.sourceUrl);
+      }
+      renderMaterials();
+      render();
+      toast("已移除补充材料");
+    });
+
+    resultsEl.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      const card = event.target.closest(".paper-card");
+      if (!card) return;
+      event.preventDefault();
+      const paper = papers.find((item) => item.id === card.dataset.paperId);
+      if (!paper) return;
+
+      const history = readStore(historyKey).filter((id) => id !== paper.id);
+      history.unshift(paper.id);
+      writeStore(historyKey, history.slice(0, 20));
+
+      if (!button) {
+        openPaperReader(paper);
+        toast("已在当前页面打开文献正文");
+        return;
+      }
+
+      if (button.classList.contains("source")) {
+        const url = sourceDocumentUrl(paper);
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          toast("已打开文献链接");
+        } else {
+          toast("这条文献还没有链接");
+        }
+        return;
+      }
+
+      if (button.classList.contains("quote")) {
+        openDialog("引用格式", "选择下方格式后可直接复制。包含常用论文管理器可导入的 BibTeX、RIS 和 EndNote 文本。", "", buildCitationOptions(paper));
+        return;
+      }
+
+      const favorites = readStore(favoriteKey);
+      const next = favorites.includes(paper.id)
+        ? favorites.filter((id) => id !== paper.id)
+        : [...favorites, paper.id];
+      writeStore(favoriteKey, next);
+      updateFavoriteButtons();
+      toast(next.includes(paper.id) ? "已加入收藏" : "已取消收藏");
+      if (showingFavoritesOnly) render();
+    });
+
+    document.querySelectorAll(".future").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        const title = button.querySelector("span").childNodes[0].textContent.trim();
+        openDialog(title, futureRules[title], "这是未来功能说明，当前作为产品规则预留。");
+      });
+    });
+
+    document.querySelectorAll(".action").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        const text = button.textContent.trim();
+        if (text.includes("我的收藏")) {
+          showingFavoritesOnly = !showingFavoritesOnly;
+          button.style.color = showingFavoritesOnly ? "var(--red)" : "";
+          render();
+          toast(showingFavoritesOnly ? "正在查看我的收藏" : "已返回全部结果");
+          return;
+        }
+        if (text.includes("浏览历史")) {
+          const history = readStore(historyKey)
+            .map((id) => papers.find((paper) => paper.id === id))
+            .filter(Boolean)
+            .slice(0, 5);
+          const content = history.length
+            ? history.map((paper, index) => `${index + 1}. ${paper.title}`).join("\n")
+            : "还没有浏览记录。点击文献词条、收藏或引用后，会自动记录。";
+          openDialog("浏览历史", "最近浏览的文献会保存在当前浏览器本地。", content);
+          return;
+        }
+        toast("个人中心已预留：后续可放阅读偏好、订阅主题和导出设置。");
+      });
+    });
+
+    papers.length = 0;
+    importLiteraturePapers();
+    render();
+  </script>
+</body>
+</html>
