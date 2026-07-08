@@ -79,6 +79,28 @@ const categoryRules = [
   ["文化与社会", ["语言", "文化", "社会", "叙事", "bias"]]
 ];
 
+const regionRules = [
+  ["中国大陆", ["中国大陆", "中国", "china", "chinese", "prc", "beijing", "cnipa", "华为", "阿里"]],
+  ["台湾/台海", ["台湾", "台海", "taiwan", "taiwan strait", "cross-strait"]],
+  ["美国", ["美国", "美方", "u.s.", "us ", "usa", "united states", "america", "washington"]],
+  ["日本", ["日本", "japan", "tokyo"]],
+  ["韩国", ["韩国", "south korea", "korea", "seoul"]],
+  ["东南亚", ["东南亚", "southeast asia", "asean", "philippines", "vietnam", "越南", "菲律宾"]],
+  ["印太", ["印太", "indo-pacific", "pacific"]],
+  ["全球", ["全球", "global", "worldwide", "international"]]
+];
+
+const themeRules = [
+  ["中美关系", ["中美", "美中", "us-china", "u.s.-china", "usa-china", "china-us", "sino-us"]],
+  ["台海关系", ["台海", "台湾", "cross-strait", "taiwan strait", "taiwan"]],
+  ["东亚安全", ["东亚", "印太", "军事", "威慑", "安全", "east asia", "indo-pacific", "deterrence", "security", "military"]],
+  ["科技竞争", ["科技", "芯片", "半导体", "人工智能", "ai", "innovation", "semiconductor", "patent", "science"]],
+  ["地缘经济", ["贸易", "关税", "供应链", "制裁", "出口管制", "trade", "tariff", "supply chain", "export control", "sanction"]],
+  ["国际法与制度", ["wto", "gatt", "国际法", "制度", "law", "legal", "institution"]],
+  ["全球治理", ["全球治理", "气候", "能源", "多边", "global governance", "climate", "energy", "multilateral"]],
+  ["文化与社会", ["文化", "社会", "舆论", "身份", "语言", "culture", "society", "identity", "bias"]]
+];
+
 const blockedNewsDomains = [
   "apnews.com",
   "theguardian.com",
@@ -109,6 +131,19 @@ const literatureSourcePatterns = [
   /rand\.org/i,
   /cfr\.org/i,
   /cset\.georgetown\.edu/i
+];
+
+const primarySourcePatterns = [
+  /congress\.gov/i,
+  /gov\.cn/i,
+  /state\.gov/i,
+  /whitehouse\.gov/i,
+  /archives\.gov/i,
+  /un\.org/i,
+  /unoda\.org/i,
+  /treaties\.un\.org/i,
+  /digitallibrary\.un\.org/i,
+  /law\.cornell\.edu/i
 ];
 
 function walk(dir) {
@@ -143,6 +178,74 @@ function dateYear(value = "") {
   return Number(value.match(/\d{4}/)?.[0] || new Date().getFullYear());
 }
 
+function citationCount(value = "") {
+  if (/未知|暂无|不可访问|未提供|n\/a/i.test(String(value))) return 0;
+  return Number(String(value).match(/\d+/)?.[0] || 0);
+}
+
+function splitList(value = "") {
+  return String(value)
+    .split(/[、,，;；/]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function keywordMatches(text, words) {
+  const normalized = text.toLowerCase();
+  return words.some((word) => normalized.includes(word.toLowerCase()));
+}
+
+function inferListByRules(item, explicitValue, rules, fallback) {
+  const explicit = splitList(explicitValue);
+  if (explicit.length) return [...new Set(explicit)];
+  const text = `${item.title} ${item.titleCn || ""} ${item.titleEn || ""} ${item.venue} ${item.keywords} ${item.abstract} ${item.motivation} ${item.argument} ${item.why}`;
+  const matched = rules
+    .filter(([, words]) => keywordMatches(text, words))
+    .map(([label]) => label);
+  return [...new Set(matched.length ? matched : [fallback])];
+}
+
+function inferHistoricalPeriod(item) {
+  if (item.historicalPeriod) return item.historicalPeriod;
+  const text = `${item.title} ${item.abstract} ${item.motivation} ${item.argument} ${item.why}`;
+  if (/1945|1946|1947|1948|1949|战后|postwar/i.test(text)) return "战后秩序与两岸分治（1945-1949）";
+  if (/冷战|朝鲜战争|1950|1960|1970|cold war|korean war/i.test(text)) return "冷战与中美台三角（1950-1978）";
+  if (/建交|改革开放|1979|1980|1990|normalization|reform/i.test(text)) return "建交后秩序调整（1979-1994）";
+  if (/台海危机|1995|1996|入世|wto accession|cross-strait crisis/i.test(text)) return "台海危机与全球化（1995-2008）";
+  if (/奥巴马|pivot|再平衡|南海|2010|2011|2012|2013|2014|2015|rebalance/i.test(text)) return "再平衡与海洋争端（2009-2016）";
+  if (/贸易战|出口管制|芯片|半导体|人工智能|关税|2017|2018|2019|2020|2021|2022|2023|2024|2025|2026|trade war|export control|semiconductor|artificial intelligence|tariff/i.test(text)) return "战略竞争与科技地缘政治（2017-至今）";
+  return "通史/跨时期";
+}
+
+function inferSourceType(item) {
+  if (item.sourceType) return item.sourceType;
+  const text = `${item.type} ${item.materialType} ${item.categoryLabels || ""} ${item.venue} ${item.title} ${item.abstract}`.toLowerCase();
+  if (/primary source|第一手材料|政策文件|档案|法律|法规|条约|白皮书|official|policy document|statute|treaty|archive|speech|statement/.test(text)) {
+    return "primary source";
+  }
+  return "secondary source";
+}
+
+function inferLanguage(item, titleEn, titleCn) {
+  const explicit = String(item.language || "").trim();
+  if (explicit) return explicit;
+  const text = `${item.title || ""} ${titleEn || ""} ${titleCn || ""}`;
+  return /[\u4e00-\u9fff]/.test(item.title || "") && !/[A-Za-z]{4,}/.test(item.title || "") ? "中文" : "英文";
+}
+
+function normalizeLanguage(language = "", fallbackText = "") {
+  const value = String(language || "").trim();
+  if (/中文|汉语|chinese|zh/i.test(value)) return "中文";
+  if (/英文|英语|english|en/i.test(value)) return "英文";
+  return value || (/[\u4e00-\u9fff]/.test(fallbackText) ? "中文" : "英文");
+}
+
+function languageCode(language = "", fallbackText = "") {
+  if (/中文|chinese|zh/i.test(language)) return "zh";
+  if (/英文|英语|english|en/i.test(language)) return "en";
+  return /[\u4e00-\u9fff]/.test(fallbackText) ? "zh" : "en";
+}
+
 function sourceName(venue = "", url = "") {
   const id = arxivId(url);
   if (id) return `arXiv:${id}`;
@@ -158,7 +261,7 @@ function pdfUrl(url = "") {
 }
 
 function itemPdfUrl(item) {
-  return pdfUrl(item.pdfUrl || "") || pdfUrl(item.sourceUrl || "");
+  return pdfUrl(item.pdfUrl || "") || pdfUrl(item.sourceUrl || "") || firstLink(item.pdfUrl || "");
 }
 
 function localPdfUrl(item) {
@@ -186,9 +289,13 @@ function isLiteratureItem(item) {
   const source = item.sourceUrl || "";
   if (item.databaseStatus && !/^可入库/.test(item.databaseStatus)) return false;
   if (!source || isNewsPage(source)) return false;
-  if (!itemPdfUrl(item)) return false;
+  const sourceType = inferSourceType(item);
+  const isPrimarySource = sourceType === "primary source";
+  if (!itemPdfUrl(item) && !isPrimarySource) return false;
+  if (isPrimarySource && primarySourcePatterns.some((pattern) => pattern.test(source))) return true;
   if (literatureSourcePatterns.some((pattern) => pattern.test(source))) return true;
   const venue = item.venue || "";
+  if (isPrimarySource) return /国会|法律|法规|条约|白皮书|档案|政府|官方|Congress|Statutes|Treaty|Archives|Official|Government|United Nations/i.test(venue);
   return /arXiv|期刊|论文|研究|报告|专著|working paper|journal|review|institute|policy/i.test(venue);
 }
 
@@ -248,23 +355,31 @@ function extractPdfText(pdfPath) {
 
 function inferTags(item) {
   const text = `${item.title} ${item.venue} ${item.keywords} ${item.abstract}`.toLowerCase();
+  const explicitThemes = splitList(item.themes || "");
+  const categoryLabels = splitList(item.categoryLabels || "");
   const scored = categoryRules.map(([label, words], index) => {
     let score = words.filter((word) => text.includes(word.toLowerCase())).length;
     if (label === "科技竞争" && /(^|[^a-z])ai([^a-z]|$)/i.test(text)) score += 1;
     return { label, score, index };
   });
-  const tags = scored
+  const inferred = scored
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((item) => item.label);
+  const tags = [...explicitThemes, ...inferred, ...categoryLabels];
   if (!tags.includes("中美关系") && /中美|usa--china|u\.s\.-china|us-china|china/.test(text)) tags.splice(1, 0, "中美关系");
-  return [...new Set(tags)].slice(0, 3);
+  return [...new Set(tags)].slice(0, 4);
 }
 
 function typeFromVenue(venue = "") {
   if (/专著|书评/.test(venue)) return "专家专著";
   if (/报告|Guardian|The Asia Group/i.test(venue)) return "专家报告";
   return "期刊论文";
+}
+
+function displayType(item) {
+  if (item.materialType) return item.materialType;
+  return typeFromVenue(item.venue);
 }
 
 function titlePair(item) {
@@ -306,6 +421,13 @@ function mergeItems(previous, current) {
     conclusion: richerText(previous.conclusion, current.conclusion),
     why: richerText(previous.why, current.why),
     keywords: richerText(previous.keywords, current.keywords),
+    historicalPeriod: current.historicalPeriod || previous.historicalPeriod,
+    regions: current.regions || previous.regions,
+    themes: current.themes || previous.themes,
+    categoryLabels: current.categoryLabels || previous.categoryLabels,
+    sourceType: current.sourceType || previous.sourceType,
+    language: current.language || previous.language,
+    materialType: current.materialType || previous.materialType,
     archivePath: current.archivePath || previous.archivePath
   };
 }
@@ -336,12 +458,12 @@ function pdfTitleMatchesBriefing(item, titles, fullText) {
 
 function parseBriefing(file) {
   const text = fs.readFileSync(file, "utf8");
-  const start = text.match(/^## (?:二、|2\.\s*)近半年学术\/专家文献\s*$/m);
+  const start = text.match(/^## (?:二、|2\.\s*)(?:近半年学术\/专家文献|关联文献与第一手材料)\s*$/m);
   if (!start) return [];
   const afterStart = text.slice((start.index || 0) + start[0].length);
   const end = afterStart.search(/^## /m);
   const literature = end >= 0 ? afterStart.slice(0, end) : afterStart;
-  const newCards = literature.split(/^### 文献卡片\s+\d+\s*$/m).slice(1);
+  const newCards = literature.split(/^### (?:文献|材料)卡片\s+\d+\s*$/m).slice(1);
   const legacyCards = literature.split(/^### \d+\.\s*(.+)$/m).slice(1);
   if (newCards.length) return newCards.map((card) => {
     const item = { archivePath: file };
@@ -349,12 +471,25 @@ function parseBriefing(file) {
       if (line.startsWith("- 作者")) item.author = stripField(line);
       else if (line.startsWith("- 中文标题")) item.titleCn = stripField(line);
       else if (line.startsWith("- 英文标题")) item.titleEn = stripField(line);
+      else if (line.startsWith("- 原文标题")) {
+        item.originalTitle = stripField(line);
+        if (!item.titleEn) item.titleEn = item.originalTitle;
+      }
+      else if (line.startsWith("- 原文语言")) item.language = stripField(line);
+      else if (line.startsWith("- 材料类型")) item.materialType = stripField(line);
+      else if (line.startsWith("- 类别标签")) item.categoryLabels = splitList(stripField(line));
       else if (line.startsWith("- 标题")) item.title = stripField(line);
       else if (line.startsWith("- 发布机构/期刊")) item.venue = stripField(line);
       else if (line.startsWith("- 发布日期")) item.date = stripField(line);
       else if (line.startsWith("- 来源链接或 DOI")) item.sourceUrl = firstLink(line);
       else if (line.startsWith("- PDF/全文链接")) item.pdfUrl = firstLink(line);
       else if (line.startsWith("- 数据库入库状态")) item.databaseStatus = stripField(line);
+      else if (line.startsWith("- 引用次数")) item.citations = citationCount(stripField(line));
+      else if (line.startsWith("- 历史时期")) item.historicalPeriod = stripField(line);
+      else if (line.startsWith("- 地区")) item.regions = splitList(stripField(line));
+      else if (line.startsWith("- 主题")) item.themes = splitList(stripField(line));
+      else if (line.startsWith("- 文献类型")) item.sourceType = stripField(line);
+      else if (line.startsWith("- 语言")) item.language = stripField(line);
       else if (line.startsWith("- 摘要")) item.abstract = stripField(line);
       else if (line.startsWith("- 研究动机")) item.motivation = stripField(line);
       else if (line.startsWith("- 主要论点")) item.argument = stripField(line);
@@ -376,6 +511,12 @@ function parseBriefing(file) {
     const item = { archivePath: file, author, title, venue, date };
     for (const line of body.split(/\r?\n/)) {
       if (line.startsWith("- 来源")) item.sourceUrl = firstLink(line);
+      else if (line.startsWith("- 引用次数")) item.citations = citationCount(stripField(line));
+      else if (line.startsWith("- 历史时期")) item.historicalPeriod = stripField(line);
+      else if (line.startsWith("- 地区")) item.regions = splitList(stripField(line));
+      else if (line.startsWith("- 主题")) item.themes = splitList(stripField(line));
+      else if (line.startsWith("- 文献类型")) item.sourceType = stripField(line);
+      else if (line.startsWith("- 语言")) item.language = stripField(line);
       else if (line.startsWith("- 摘要")) item.abstract = stripField(line);
       else if (line.startsWith("- 研究动机")) item.motivation = stripField(line);
       else if (line.startsWith("- 主要论点")) item.argument = stripField(line);
@@ -446,6 +587,10 @@ const imported = (await Promise.all([...latestByKey.values()].map(async (item) =
   const source = item.sourceUrl || "";
   const arxivKey = arxivId(item.pdfUrl) || arxivId(source);
   const titles = titlePair(item);
+  const language = normalizeLanguage(inferLanguage(item, titles.titleEn, titles.titleCn), item.title || titles.titleEn || titles.titleCn);
+  const regions = inferListByRules(item, item.regions, regionRules, "全球");
+  const themes = inferListByRules(item, item.themes, themeRules, "中美关系").slice(0, 4);
+  item.themes = themes;
   const fullText = await readFullText(item);
   if (!pdfTitleMatchesBriefing(item, titles, fullText)) {
     console.warn(`已跳过：PDF 标题与简报标题不匹配 - ${item.title} (${item.sourceUrl})`);
@@ -456,12 +601,18 @@ const imported = (await Promise.all([...latestByKey.values()].map(async (item) =
     id: objectId(item),
     titleCn: titles.titleCn,
     titleEn: titles.titleEn,
-    originalLanguage: /[A-Za-z]/.test(item.title) ? "en" : "zh",
+    originalLanguage: languageCode(language, item.title || titles.titleEn || titles.titleCn),
     author: canonicalAuthorsByArxiv.get(arxivKey) || item.author || "",
     venue: item.venue || "",
     date: item.date || "",
     year: dateYear(item.date),
-    type: typeFromVenue(item.venue),
+    type: displayType(item),
+    sourceType: inferSourceType(item),
+    language,
+    historicalPeriod: inferHistoricalPeriod(item),
+    regions,
+    themes,
+    citations: Number(item.citations || 0),
     tags: tags.length ? tags : ["中美关系"],
     category: tags[0] || "中美关系",
     sourceName: sourceName(item.venue, item.pdfUrl || source),
