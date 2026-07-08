@@ -53,7 +53,21 @@ const canonicalByArxiv = new Map([
   ["2606.30685", {
     titleEn: "Cascading Impacts of the USA--China Trade War on Global Oilseed Supply Chain",
     titleCn: "中美贸易战对全球油籽供应链的级联冲击"
+  }],
+  ["2602.18938", {
+    titleEn: "Fiscal Limits to Protectionism: The 2025 U.S. Tariff Laffer Curve",
+    titleCn: "保护主义的财政边界：2025 年美国关税拉弗曲线"
   }]
+]);
+
+const canonicalAuthorsByArxiv = new Map([
+  ["2605.23475", "Jingwen Liu, Jyh-An Lee"],
+  ["2606.15999", "Wang Jin, Nadav Kunievsky, Bowen Lou, Tianshu Sun, James Evans"],
+  ["2606.26470", "Yanran Li, Shiqi Wang, Jiachen Ma, Guangzhi Ma, Jinghuai Zhang, Yangyu Tao, Maosong Sun, Yulong Chen"],
+  ["2602.06371", "Ju-Chun Ko"],
+  ["2606.30685", "Diksha Gupta, Ritwick Mishra, Achla Marathe, Krista Danielle Yu, Anil Vullikanti"],
+  ["2602.18938", "Pau S. Pujolas, Jack Rossbach"],
+  ["2602.10405", "Moxin Li, Yifang Ma, Yang Wang, Dashun Wang"]
 ]);
 
 const categoryRules = [
@@ -143,8 +157,12 @@ function pdfUrl(url = "") {
   return /\.pdf(?:$|[?#])/i.test(url) ? url : undefined;
 }
 
+function itemPdfUrl(item) {
+  return pdfUrl(item.pdfUrl || "") || pdfUrl(item.sourceUrl || "");
+}
+
 function localPdfUrl(item) {
-  const url = pdfUrl(item.sourceUrl || "");
+  const url = itemPdfUrl(item);
   const key = cacheKey(item);
   if (!url || !key) return "";
   const pdfPath = path.join(pdfCacheDir, `${key}.pdf`);
@@ -166,8 +184,9 @@ function isNewsPage(url = "") {
 
 function isLiteratureItem(item) {
   const source = item.sourceUrl || "";
+  if (item.databaseStatus && !/^可入库/.test(item.databaseStatus)) return false;
   if (!source || isNewsPage(source)) return false;
-  if (!pdfUrl(source)) return false;
+  if (!itemPdfUrl(item)) return false;
   if (literatureSourcePatterns.some((pattern) => pattern.test(source))) return true;
   const venue = item.venue || "";
   return /arXiv|期刊|论文|研究|报告|专著|working paper|journal|review|institute|policy/i.test(venue);
@@ -178,7 +197,7 @@ function ensureDir(dir) {
 }
 
 function cacheKey(item) {
-  return arxivId(item.sourceUrl) || slug(item.title);
+  return arxivId(item.pdfUrl) || arxivId(item.sourceUrl) || slug(item.title);
 }
 
 function downloadFile(url, destination, redirects = 0) {
@@ -253,6 +272,7 @@ function titlePair(item) {
   const id = arxivId(source);
   const canonical = id ? canonicalByArxiv.get(id) : null;
   if (canonical) return canonical;
+  if (item.titleCn && item.titleEn) return { titleCn: item.titleCn, titleEn: item.titleEn };
 
   const rawTitle = item.title || "";
   const englishTitle = titleEnglishByChinese.get(rawTitle);
@@ -305,7 +325,7 @@ function meaningfulWords(value = "") {
 }
 
 function pdfTitleMatchesBriefing(item, titles, fullText) {
-  const id = arxivId(item.sourceUrl || "");
+  const id = arxivId(item.pdfUrl || "") || arxivId(item.sourceUrl || "");
   if (!id || !fullText) return true;
   const firstPageText = normalizeTitle(fullText.slice(0, 1400));
   const words = meaningfulWords(titles.titleEn || item.title);
@@ -327,10 +347,14 @@ function parseBriefing(file) {
     const item = { archivePath: file };
     for (const line of card.split(/\r?\n/)) {
       if (line.startsWith("- 作者")) item.author = stripField(line);
+      else if (line.startsWith("- 中文标题")) item.titleCn = stripField(line);
+      else if (line.startsWith("- 英文标题")) item.titleEn = stripField(line);
       else if (line.startsWith("- 标题")) item.title = stripField(line);
       else if (line.startsWith("- 发布机构/期刊")) item.venue = stripField(line);
       else if (line.startsWith("- 发布日期")) item.date = stripField(line);
       else if (line.startsWith("- 来源链接或 DOI")) item.sourceUrl = firstLink(line);
+      else if (line.startsWith("- PDF/全文链接")) item.pdfUrl = firstLink(line);
+      else if (line.startsWith("- 数据库入库状态")) item.databaseStatus = stripField(line);
       else if (line.startsWith("- 摘要")) item.abstract = stripField(line);
       else if (line.startsWith("- 研究动机")) item.motivation = stripField(line);
       else if (line.startsWith("- 主要论点")) item.argument = stripField(line);
@@ -340,6 +364,7 @@ function parseBriefing(file) {
       else if (line.startsWith("- 为什么能帮助")) item.why = stripField(line);
       else if (line.startsWith("- 关键词")) item.keywords = stripField(line);
     }
+    if (!item.title) item.title = item.titleEn || item.titleCn || "";
     return item.title ? item : null;
   }).filter(Boolean);
 
@@ -366,7 +391,7 @@ function parseBriefing(file) {
 }
 
 function objectId(item) {
-  const sourceKey = arxivId(item.sourceUrl) || slug(item.title);
+  const sourceKey = arxivId(item.pdfUrl) || arxivId(item.sourceUrl) || slug(item.title);
   return `literature-${sourceKey}`;
 }
 
@@ -374,7 +399,7 @@ const allFiles = walk(briefingRoot);
 const textFiles = allFiles.filter((file) => file.endsWith(".txt"));
 
 async function readFullText(item) {
-  const id = arxivId(item.sourceUrl);
+  const id = arxivId(item.pdfUrl) || arxivId(item.sourceUrl);
   const titleSlug = slug(item.title);
   const match = textFiles.find((file) => {
     const base = path.basename(file).toLowerCase();
@@ -382,7 +407,7 @@ async function readFullText(item) {
   });
   if (match) return fs.readFileSync(match, "utf8").trim();
 
-  const url = pdfUrl(item.sourceUrl);
+  const url = itemPdfUrl(item);
   const key = cacheKey(item);
   if (!url || !key) return "";
 
@@ -409,7 +434,7 @@ const latestByKey = new Map();
 for (const file of allFiles.filter((item) => item.endsWith(".md"))) {
   for (const item of parseBriefing(file)) {
     if (!isLiteratureItem(item)) continue;
-    const key = arxivId(item.sourceUrl) || item.title.toLowerCase().replace(/\s+/g, " ").trim();
+    const key = arxivId(item.pdfUrl) || arxivId(item.sourceUrl) || item.title.toLowerCase().replace(/\s+/g, " ").trim();
     const previous = latestByKey.get(key);
     if (!previous) latestByKey.set(key, item);
     else latestByKey.set(key, mergeItems(previous, item));
@@ -419,6 +444,7 @@ for (const file of allFiles.filter((item) => item.endsWith(".md"))) {
 const imported = (await Promise.all([...latestByKey.values()].map(async (item) => {
   const tags = inferTags(item);
   const source = item.sourceUrl || "";
+  const arxivKey = arxivId(item.pdfUrl) || arxivId(source);
   const titles = titlePair(item);
   const fullText = await readFullText(item);
   if (!pdfTitleMatchesBriefing(item, titles, fullText)) {
@@ -431,16 +457,16 @@ const imported = (await Promise.all([...latestByKey.values()].map(async (item) =
     titleCn: titles.titleCn,
     titleEn: titles.titleEn,
     originalLanguage: /[A-Za-z]/.test(item.title) ? "en" : "zh",
-    author: item.author || "",
+    author: canonicalAuthorsByArxiv.get(arxivKey) || item.author || "",
     venue: item.venue || "",
     date: item.date || "",
     year: dateYear(item.date),
     type: typeFromVenue(item.venue),
     tags: tags.length ? tags : ["中美关系"],
     category: tags[0] || "中美关系",
-    sourceName: sourceName(item.venue, source),
+    sourceName: sourceName(item.venue, item.pdfUrl || source),
     sourceUrl: source,
-    ...(pdfUrl(source) ? { pdfUrl: pdfUrl(source) } : {}),
+    ...(itemPdfUrl(item) ? { pdfUrl: itemPdfUrl(item) } : {}),
     ...(localPdf ? { localPdfUrl: localPdf } : {}),
     archivePath: item.archivePath,
     abstract: item.abstract || "",

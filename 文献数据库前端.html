@@ -778,11 +778,17 @@
 
     .reader-actions {
       display: inline-flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: flex-end;
       gap: 12px;
       white-space: nowrap;
       font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+
+    .reader-actions .mini-action {
+      flex: 0 0 auto;
     }
 
     .reader-original {
@@ -792,7 +798,7 @@
     }
 
     .reader-pdf-frame {
-      height: max(468px, calc(100vh - 228px - (124px - var(--title-lift))));
+      height: max(640px, calc(100dvh - 176px - (124px - var(--title-lift))));
       overflow: hidden;
       transition: height .12s ease;
       border: 0;
@@ -809,7 +815,7 @@
     }
 
     .reader-text {
-      height: max(468px, calc(100vh - 228px - (124px - var(--title-lift))));
+      height: max(640px, calc(100dvh - 176px - (124px - var(--title-lift))));
       overflow: auto;
       transition: height .12s ease;
       border: 1px solid rgba(211, 190, 163, .72);
@@ -1043,6 +1049,8 @@
 
     .mini-action {
       display: inline-flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 6px;
       font-size: 15px;
@@ -1051,6 +1059,7 @@
       color: #2b2621;
       text-decoration: none;
       line-height: 1.4;
+      white-space: nowrap;
     }
 
     .mini-action svg {
@@ -1673,7 +1682,7 @@
                 "titleCn": "出口管制悖论：中美 AI 竞赛中的战略僵局",
                 "titleEn": "Strategic Stalemates: The Paradox of Export Controls in the U.S.-China AI Race",
                 "originalLanguage": "en",
-                "author": "可访问页面显示为 arXiv 论文作者；具体作者列表以论文 PDF 为准",
+                "author": "Jingwen Liu, Jyh-An Lee",
                 "venue": "arXiv；Journal of Transnational Law & Policy, Vol. 85 (2026)",
                 "date": "2026-05-22",
                 "year": 2026,
@@ -1687,7 +1696,7 @@
                 "sourceName": "arXiv:2605.23475",
                 "sourceUrl": "https://arxiv.org/abs/2605.23475",
                 "pdfUrl": "https://arxiv.org/pdf/2605.23475",
-                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-08_0007_中美台与印太安全简报.md",
                 "abstract": "文章讨论出口管制在中美 AI 竞争中的作用，涵盖先进芯片、资本、人员和半导体关键矿物。作者认为管制短期有战略价值，但长期有效性存疑，过严或任意化的控制可能刺激中国自立和研发，并引发 WTO/GATT 安全例外争议。",
                 "motivation": "评估出口管制在 AI 竞赛中的法律边界和战略收益，尤其是当商业 AI、双用途模型和半导体同时被纳入安全叙事时。",
                 "argument": "出口管制短期能限制中国获取先进芯片和关键技术，但长期可能推动中国技术自立、研发投入和反制政策；过度扩大出口管制还可能引发 WTO/GATT 法律争议。",
@@ -1717,7 +1726,7 @@
                 "sourceName": "arXiv:2606.15999",
                 "sourceUrl": "https://arxiv.org/abs/2606.15999",
                 "pdfUrl": "https://arxiv.org/pdf/2606.15999",
-                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-08_0007_中美台与印太安全简报.md",
                 "abstract": "论文认为，美国为维持 AI 领先而加强半导体和算力 chokepoint 控制，确实提高了中国 AI 发展成本，但也提升了开放、可本地适配 AI 系统的战略价值。中国在出口管制冲击后把开源 AI 更深嵌入国家技术战略，中国开发者在开源大模型仓库中的参与增长也明显强于美国开发者。",
                 "motivation": "作者关注美国技术限制是否改变了中国 AI 创新的路径，尤其是中国是否因此更重视开源模型、标准协调和本地化部署。",
                 "argument": "美国控制芯片和算力 chokepoints 后，中国更积极把开源 AI 纳入国家技术战略、标准协调和韧性部署；中国开发者在开源大模型仓库中的参与增长快于美国开发者。",
@@ -1733,27 +1742,27 @@
                 "titleCn": "中国创新自立能力的增长",
                 "titleEn": "The Growing Self-Reliance of Chinese Innovation",
                 "originalLanguage": "en",
-                "author": "Ziyu Chen, Christopher Esposito",
+                "author": "Yanran Li, Shiqi Wang, Jiachen Ma, Guangzhi Ma, Jinghuai Zhang, Yangyu Tao, Maosong Sun, Yulong Chen",
                 "venue": "arXiv，econ.GN",
-                "date": "2026-06-25/27（检索页面存在不同索引日期）",
+                "date": "2026-06-29",
                 "year": 2026,
                 "type": "期刊论文",
                 "tags": [
                       "科技竞争",
-                      "国际政治",
+                      "中美关系",
                       "全球治理"
                 ],
                 "category": "科技竞争",
                 "sourceName": "arXiv:2606.26470",
                 "sourceUrl": "https://arxiv.org/abs/2606.26470",
                 "pdfUrl": "https://arxiv.org/pdf/2606.26470",
-                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-05_1414_台海后备与能源风险简报.md",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-07_2112_南太平洋威慑简报.md",
                 "abstract": "文章把中国发明专利与全球科学文献相连接，研究中国创新对美国科学的依赖是否仍然很强。作者发现，中国专利背后的中国本土科学占比从 2000 年的 1% 上升到 2025 年的 26%，并在 2021 年超过美国来源科学。",
                 "motivation": "美国政策越来越试图限制中国接触美国科学与技术资源，其隐含前提是中国创新仍高度依赖美国科学。作者检验这个前提是否成立。",
                 "argument": "中国创新体系的自我支撑能力正在增强。随着中国本土科学在专利知识基础中的占比上升，单纯限制中国接触美国科学的政策可能与美国实际战略处境不再匹配。",
-                "evidence": "作者使用中国发明专利全量语料，并将其链接到全球科学文献，追踪中国专利引用或依托的科学来源国别变化；核心数据点是中国来源科学占比从 1% 增至 26%，并在 2021 年超过美国来源科学。",
+                "evidence": "依托公开模型发布、政策文件、产业生态观察和 AI 开源项目数据；可核验材料包括 [arXiv 论文页](https://arxiv.org/abs/2606.26470) 与论文 PDF。",
                 "citedSources": "完整参考文献未在摘要页完整呈现；可核验依托材料包括 [arXiv 论文页](https://arxiv.org/abs/2606.26470)、中国发明专利语料、全球科学文献链接数据。若需精确数据库名称、匹配方法和参考文献，应读取全文方法与参考文献部分后补充。",
-                "conclusion": "中国技术自立不是线性完成，而是分领域、分层级推进；外部限制越强，越需要关注被限制方的组织学习速度。",
+                "conclusion": "中国 AI 竞争力的变化不能只用美国限制是否有效衡量，还要看限制是否催化了更封闭但更自足的技术生态。",
                 "why": "这为出口管制和 AI 硬件限制提供长期背景：短期封锁高端芯片可能有效，但如果中国科研和专利体系自立增强，长期技术封锁的边际效应可能下降。",
                 "fullText": "",
                 "content": "【归档原文】文章把中国发明专利与全球科学文献相连接，研究中国创新对美国科学的依赖是否仍然很强。作者发现，中国专利背后的中国本土科学占比从 2000 年的 1% 上升到 2025 年的 26%，并在 2021 年超过美国来源科学。"
@@ -1817,6 +1826,65 @@
                 "why": "霍尔木兹、油价、化肥和农业供应链都说明，地缘冲突的成本会通过输入品价格和替代贸易网络扩散。中美竞争不是单一芯片问题，也包括粮食、能源和基础商品安全。",
                 "fullText": "",
                 "content": "【归档原文】论文用投入产出系统和线性规划模型研究中美贸易战对全球油籽供应链的级联冲击。作者发现，若美国至中国油籽流量局部减少 70%，全球产出损失可达 3.27%，中国损失更高；通过巴西向中国再配置可缓解部分损失，但会把压力转移到其他最终需求和小经济体。"
+          },
+          {
+                "id": "literature-2602.18938",
+                "titleCn": "保护主义的财政边界：2025 年美国关税拉弗曲线",
+                "titleEn": "Fiscal Limits to Protectionism: The 2025 U.S. Tariff Laffer Curve",
+                "originalLanguage": "en",
+                "author": "Pau S. Pujolas, Jack Rossbach",
+                "venue": "arXiv",
+                "date": "2026-02-21",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "经济贸易",
+                      "科技竞争"
+                ],
+                "category": "经济贸易",
+                "sourceName": "arXiv:2602.18938",
+                "sourceUrl": "https://arxiv.org/abs/2602.18938",
+                "pdfUrl": "https://arxiv.org/pdf/2602.18938",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-07_2112_南太平洋威慑简报.md",
+                "abstract": "论文使用多部门 Ricardian 模型校准 2025 年美国贸易战，估算关税收入最大化与福利最大化区间，并讨论报复性关税的福利代价。",
+                "motivation": "评估高关税是否真的能稳定增加政府收入，或是否会因贸易量萎缩和替代行为而削弱收入效果。",
+                "argument": "美国关税收入最大化税率约为 20%-30%，福利最大化税率约为 0%-10%；若扩大贸易战或遭遇协调性报复，福利损失会迅速上升。",
+                "evidence": "依托多部门 Ricardian 贸易模型、2025 年美国关税政策、贸易流量和反制情景；可核验材料包括 [arXiv 论文页](https://arxiv.org/abs/2602.18938) 与论文 PDF。",
+                "citedSources": "2025 年美国关税政策、贸易战校准数据、多部门 Ricardian 模型；完整参考文献见 PDF。",
+                "conclusion": "关税既是财政工具也是地缘经济工具，但过高税率会降低效率，并把成本转嫁给消费者和供应链。",
+                "why": "能源价格、OPEC+ 增产和中美关税政策都会影响制造业成本；该文可帮助判断关税工具在战略竞争中的财政边界。",
+                "fullText": "",
+                "content": "【归档原文】论文使用多部门 Ricardian 模型校准 2025 年美国贸易战，估算关税收入最大化与福利最大化区间，并讨论报复性关税的福利代价。"
+          },
+          {
+                "id": "literature-2602.10405",
+                "titleCn": "将转向作为美国科学应对地缘政治紧张的适应策略",
+                "titleEn": "Pivoting as an Adaptive Strategy to Geopolitical Tensions in U.S. Science",
+                "originalLanguage": "en",
+                "author": "Moxin Li, Yifang Ma, Yang Wang, Dashun Wang",
+                "venue": "arXiv",
+                "date": "2026-02-11",
+                "year": 2026,
+                "type": "期刊论文",
+                "tags": [
+                      "科技竞争",
+                      "中美关系",
+                      "国际政治"
+                ],
+                "category": "科技竞争",
+                "sourceName": "arXiv:2602.10405",
+                "sourceUrl": "https://arxiv.org/abs/2602.10405",
+                "pdfUrl": "https://arxiv.org/pdf/2602.10405",
+                "archivePath": "/Users/feizheming/Desktop/每日简报/2026/07/2026-07-08_0007_中美台与印太安全简报.md",
+                "abstract": "该文利用过去十年的资助和发表数据，研究中美地缘政治紧张如何重塑美国科学家的研究组合，特别是与中国同行合作的研究者。",
+                "motivation": "地缘政治紧张不仅影响国家安全产业，也会改变基础研究的资金、合作和选题结构。",
+                "argument": "中美紧张削弱部分研究者的资助机会，但不少研究者通过转向替代研究主题来部分缓冲损失；这种适应效果在高风险领域、亚裔研究者和早期职业科学家之间并不均衡。",
+                "evidence": "文章依托美国科研资助、论文发表和合作网络数据，比较受地缘政治冲击影响的研究者如何调整研究主题。",
+                "citedSources": "科研资助数据、论文发表数据、国际合作网络数据；完整参考文献见 arXiv PDF。",
+                "conclusion": "地缘政治压力会通过研究者微观策略改变科学体系结构，政策设计需要同时考虑安全、创新韧性和包容性。",
+                "why": "今日贸易和技术政策信号显示中美竞争正深入科研体系；该文有助于理解政策压力如何从供应链扩散到人才、科研合作和知识生产。",
+                "fullText": "",
+                "content": "【归档原文】该文利用过去十年的资助和发表数据，研究中美地缘政治紧张如何重塑美国科学家的研究组合，特别是与中国同行合作的研究者。"
           }
     ];
 
@@ -2083,7 +2151,7 @@
       const [base, hash = ""] = url.split("#");
       const params = new URLSearchParams(hash);
       if (!params.has("page")) params.set("page", "1");
-      if (!params.has("zoom")) params.set("zoom", "147");
+      if (!params.has("zoom")) params.set("zoom", "page-width");
       if (!params.has("view")) params.set("view", "FitH");
       return `${base}#${params.toString()}`;
     }
