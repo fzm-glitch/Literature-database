@@ -5,15 +5,13 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const databasePath = new URL("./文献数据库前端.html", import.meta.url);
-const briefingRoot = "/Users/feizheming/Desktop/每日简报";
-const cacheRoot = new URL("./literature-cache/", import.meta.url);
-const pdfCacheRoot = new URL("./pdf/", cacheRoot);
-const textCacheRoot = new URL("./text/", cacheRoot);
-const pdfExtractorPath = new URL("./extract-pdf-text.py", import.meta.url);
-const pdfCacheDir = fileURLToPath(pdfCacheRoot);
-const textCacheDir = fileURLToPath(textCacheRoot);
-const pdfExtractorFile = fileURLToPath(pdfExtractorPath);
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const databasePath = process.env.LITERATURE_DATABASE_HTML || path.join(scriptDir, "文献数据库前端.html");
+const briefingRoot = process.env.DAILY_BRIEFING_ROOT || "/Users/feizheming/Desktop/每日简报";
+const cacheRootDir = process.env.LITERATURE_CACHE_ROOT || path.join(scriptDir, "literature-cache");
+const pdfCacheDir = path.join(cacheRootDir, "pdf");
+const textCacheDir = path.join(cacheRootDir, "text");
+const pdfExtractorFile = process.env.PDF_EXTRACTOR_PATH || path.join(scriptDir, "extract-pdf-text.py");
 const bundledPython = "/Users/feizheming/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3";
 const refreshExtractedPdfText = true;
 
@@ -69,6 +67,17 @@ const canonicalAuthorsByArxiv = new Map([
   ["2602.18938", "Pau S. Pujolas, Jack Rossbach"],
   ["2602.10405", "Moxin Li, Yifang Ma, Yang Wang, Dashun Wang"]
 ]);
+
+const canonicalSourceOverrides = [
+  {
+    match: ["台湾问题与新时代中国统一事业", "The Taiwan Question and China's Reunification in the New Era"],
+    sourceUrl: "https://www.gov.cn/zhengce/2022-08/10/content_5704839.htm",
+    pdfUrl: "https://www.gov.cn/zhengce/2022-08/10/content_5704839.htm",
+    language: "中文",
+    originalLanguage: "zh",
+    sourceName: "中国政府网 / 新华社"
+  }
+];
 
 const categoryRules = [
   ["经济贸易", ["贸易", "供应链", "关税", "油籽", "制裁", "出口管制", "经济", "supply chain", "trade", "tariff"]],
@@ -146,6 +155,22 @@ const primarySourcePatterns = [
   /law\.cornell\.edu/i
 ];
 
+const secondarySourcePatterns = [
+  /arxiv\.org/i,
+  /doi\.org/i,
+  /ssrn\.com/i,
+  /jstor\.org/i,
+  /rand\.org/i,
+  /iiss\.org/i,
+  /csis\.org/i,
+  /brookings\.edu/i,
+  /cfr\.org/i,
+  /cset\.georgetown\.edu/i
+];
+
+const primarySourceTextPattern = /第一手材料|原始材料|官方文件|政府文件|政策文件|档案材料|法律|法规|法案|条约|白皮书|公报|公告|声明|讲话|地图|照片|图片|图像|原始数据|primary source|official document|government document|statute|law|act|treaty|white paper|communique|communiqué|speech|statement|archive|archival|map|photograph|photo|image|dataset/i;
+const secondarySourceTextPattern = /学术论文|期刊论文|工作论文|研究报告|智库报告|政策分析|专著|章节|书评|文献史|academic|article|journal|working paper|research report|think tank|policy paper|analysis|monograph|chapter|book review|documentary history/i;
+
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -218,11 +243,14 @@ function inferHistoricalPeriod(item) {
 }
 
 function inferSourceType(item) {
-  if (item.sourceType) return item.sourceType;
-  const text = `${item.type} ${item.materialType} ${item.categoryLabels || ""} ${item.venue} ${item.title} ${item.abstract}`.toLowerCase();
-  if (/primary source|第一手材料|政策文件|档案|法律|法规|条约|白皮书|official|policy document|statute|treaty|archive|speech|statement/.test(text)) {
+  const source = `${item.sourceUrl || ""} ${item.pdfUrl || ""}`;
+  const text = `${item.sourceType || ""} ${item.type || ""} ${item.materialType || ""} ${item.categoryLabels || ""} ${item.venue || ""} ${item.title || ""} ${item.titleCn || ""} ${item.titleEn || ""} ${item.abstract || ""}`;
+  if (secondarySourcePatterns.some((pattern) => pattern.test(source))) return "secondary source";
+  if (secondarySourceTextPattern.test(text)) return "secondary source";
+  if (primarySourcePatterns.some((pattern) => pattern.test(source)) && primarySourceTextPattern.test(text)) {
     return "primary source";
   }
+  if (primarySourceTextPattern.test(text) && !secondarySourceTextPattern.test(text)) return "primary source";
   return "secondary source";
 }
 
@@ -264,12 +292,36 @@ function itemPdfUrl(item) {
   return pdfUrl(item.pdfUrl || "") || pdfUrl(item.sourceUrl || "") || firstLink(item.pdfUrl || "");
 }
 
+function canonicalSourceOverride(item, titles) {
+  const values = [
+    item.title,
+    item.sourceTitle,
+    titles.titleCn,
+    titles.titleEn
+  ].filter(Boolean).map((value) => value.toLowerCase());
+  return canonicalSourceOverrides.find((override) =>
+    override.match.some((needle) => values.includes(needle.toLowerCase()))
+  ) || null;
+}
+
+function isPdfFile(filePath) {
+  try {
+    const handle = fs.openSync(filePath, "r");
+    const buffer = Buffer.alloc(4);
+    fs.readSync(handle, buffer, 0, 4, 0);
+    fs.closeSync(handle);
+    return buffer.toString("utf8") === "%PDF";
+  } catch {
+    return false;
+  }
+}
+
 function localPdfUrl(item) {
   const url = itemPdfUrl(item);
   const key = cacheKey(item);
   if (!url || !key) return "";
   const pdfPath = path.join(pdfCacheDir, `${key}.pdf`);
-  return fs.existsSync(pdfPath) ? `literature-cache/pdf/${key}.pdf` : "";
+  return fs.existsSync(pdfPath) && isPdfFile(pdfPath) ? `literature-cache/pdf/${key}.pdf` : "";
 }
 
 function sourceHost(url = "") {
@@ -350,7 +402,16 @@ function extractPdfText(pdfPath) {
   if (result.status !== 0) {
     throw new Error(result.stderr || `PDF extraction failed for ${pdfPath}`);
   }
-  return result.stdout.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim();
+  return cleanExtractedText(result.stdout);
+}
+
+function cleanExtractedText(text = "") {
+  return text
+    .replace(/\r/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, "$1$2")
+    .replace(/\n{4,}/g, "\n\n\n")
+    .trim();
 }
 
 function inferTags(item) {
@@ -562,6 +623,10 @@ async function readFullText(item) {
     if (!fs.existsSync(pdfPath)) {
       await downloadFile(url, pdfPath);
     }
+    if (!isPdfFile(pdfPath)) {
+      fs.unlinkSync(pdfPath);
+      throw new Error(`Downloaded file is not a PDF for ${url}`);
+    }
     const text = extractPdfText(pdfPath);
     if (text) fs.writeFileSync(textPath, text);
     return text;
@@ -584,51 +649,58 @@ for (const file of allFiles.filter((item) => item.endsWith(".md"))) {
 
 const imported = (await Promise.all([...latestByKey.values()].map(async (item) => {
   const tags = inferTags(item);
-  const source = item.sourceUrl || "";
-  const arxivKey = arxivId(item.pdfUrl) || arxivId(source);
   const titles = titlePair(item);
-  const language = normalizeLanguage(inferLanguage(item, titles.titleEn, titles.titleCn), item.title || titles.titleEn || titles.titleCn);
+  const override = canonicalSourceOverride(item, titles);
+  const normalizedItem = override ? {
+    ...item,
+    sourceUrl: override.sourceUrl || item.sourceUrl,
+    pdfUrl: override.pdfUrl || item.pdfUrl,
+    language: override.language || item.language
+  } : item;
+  const source = normalizedItem.sourceUrl || "";
+  const arxivKey = arxivId(normalizedItem.pdfUrl) || arxivId(source);
+  const language = normalizeLanguage(override?.language || inferLanguage(normalizedItem, titles.titleEn, titles.titleCn), normalizedItem.title || titles.titleEn || titles.titleCn);
   const regions = inferListByRules(item, item.regions, regionRules, "全球");
   const themes = inferListByRules(item, item.themes, themeRules, "中美关系").slice(0, 4);
-  item.themes = themes;
-  const fullText = await readFullText(item);
-  if (!pdfTitleMatchesBriefing(item, titles, fullText)) {
-    console.warn(`已跳过：PDF 标题与简报标题不匹配 - ${item.title} (${item.sourceUrl})`);
+  normalizedItem.themes = themes;
+  const fullText = await readFullText(normalizedItem);
+  if (!pdfTitleMatchesBriefing(normalizedItem, titles, fullText)) {
+    console.warn(`已跳过：PDF 标题与简报标题不匹配 - ${normalizedItem.title} (${normalizedItem.sourceUrl})`);
     return null;
   }
-  const localPdf = localPdfUrl(item);
+  const localPdf = localPdfUrl(normalizedItem);
   return {
-    id: objectId(item),
+    id: objectId(normalizedItem),
     titleCn: titles.titleCn,
     titleEn: titles.titleEn,
-    originalLanguage: languageCode(language, item.title || titles.titleEn || titles.titleCn),
+    originalLanguage: override?.originalLanguage || languageCode(language, normalizedItem.title || titles.titleEn || titles.titleCn),
     author: canonicalAuthorsByArxiv.get(arxivKey) || item.author || "",
     venue: item.venue || "",
     date: item.date || "",
     year: dateYear(item.date),
-    type: displayType(item),
-    sourceType: inferSourceType(item),
+    type: displayType(normalizedItem),
+    sourceType: inferSourceType(normalizedItem),
     language,
-    historicalPeriod: inferHistoricalPeriod(item),
+    historicalPeriod: inferHistoricalPeriod(normalizedItem),
     regions,
     themes,
     citations: Number(item.citations || 0),
     tags: tags.length ? tags : ["中美关系"],
     category: tags[0] || "中美关系",
-    sourceName: sourceName(item.venue, item.pdfUrl || source),
+    sourceName: override?.sourceName || sourceName(item.venue, normalizedItem.pdfUrl || source),
     sourceUrl: source,
-    ...(itemPdfUrl(item) ? { pdfUrl: itemPdfUrl(item) } : {}),
+    ...(itemPdfUrl(normalizedItem) ? { pdfUrl: itemPdfUrl(normalizedItem) } : {}),
     ...(localPdf ? { localPdfUrl: localPdf } : {}),
     archivePath: item.archivePath,
-    abstract: item.abstract || "",
-    motivation: item.motivation || "",
-    argument: item.argument || "",
-    evidence: item.evidence || "",
-    citedSources: item.citedSources || "",
-    conclusion: item.conclusion || "",
-    why: item.why || "",
+    abstract: "",
+    motivation: "",
+    argument: "",
+    evidence: "",
+    citedSources: "",
+    conclusion: "",
+    why: "",
     fullText,
-    content: `【归档原文】${item.abstract || item.argument || item.title}`
+    content: ""
   };
 }))).filter(Boolean);
 
@@ -645,4 +717,4 @@ const next = html.replace(
 );
 
 fs.writeFileSync(databasePath, next);
-console.log(`已同步 ${imported.length} 条文献到 ${databasePath.pathname}`);
+console.log(`已同步 ${imported.length} 条文献到 ${databasePath}`);
