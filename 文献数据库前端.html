@@ -1711,6 +1711,11 @@
     let materialSerial = 0;
     let openedReaders = [];
     let activeReaderId = "";
+    const backendState = {
+      online: false,
+      favoriteIds: [],
+      historyIds: []
+    };
 
     const categoryRules = {
       "中美关系": ["中美", "美中", "us-china", "u.s.-china", "china-us", "sino-us", "sino-american"],
@@ -1750,7 +1755,7 @@
       "assets/ink/card-jefferson-memorial.png"
     ];
 
-    const importedLiteraturePapers = [
+    let importedLiteraturePapers = [
           {
                 "id": "literature-2605.23475",
                 "titleCn": "出口管制悖论：中美 AI 竞赛中的战略僵局",
@@ -2305,7 +2310,7 @@
           }
     ];
 
-    const papers = [...document.querySelectorAll(".paper-card")].map((card, index) => {
+    let papers = [...document.querySelectorAll(".paper-card")].map((card, index) => {
       const meta = [...card.querySelectorAll(".meta span")].map((item) => item.textContent.trim());
       const tags = [...card.querySelectorAll(".tag")].map((item) => item.textContent.trim());
       const title = card.querySelector(".paper-title").textContent.trim();
@@ -2336,6 +2341,8 @@
     });
 
     function readStore(key) {
+      if (backendState.online && key === favoriteKey) return [...backendState.favoriteIds];
+      if (backendState.online && key === historyKey) return [...backendState.historyIds];
       try {
         return JSON.parse(localStorage.getItem(key) || "[]");
       } catch {
@@ -2344,6 +2351,33 @@
     }
 
     function writeStore(key, value) {
+      if (backendState.online && key === favoriteKey) {
+        const previous = new Set(backendState.favoriteIds);
+        const next = new Set(value);
+        backendState.favoriteIds = [...next];
+        next.forEach((id) => {
+          if (!previous.has(id)) {
+            fetch(`/api/favorites/${encodeURIComponent(id)}`, { method: "PUT" }).catch(() => {});
+          }
+        });
+        previous.forEach((id) => {
+          if (!next.has(id)) {
+            fetch(`/api/favorites/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+          }
+        });
+        return;
+      }
+      if (backendState.online && key === historyKey) {
+        backendState.historyIds = [...value];
+        if (value[0]) {
+          fetch("/api/history", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: value[0] })
+          }).catch(() => {});
+        }
+        return;
+      }
       localStorage.setItem(key, JSON.stringify(value));
     }
 
@@ -2560,12 +2594,14 @@
       card.className = "paper-card imported-card";
       card.dataset.paperId = item.id;
       const displayTags = [...new Set([...(item.themes || []), ...(item.tags || [])])].slice(0, 4);
-      card.style.setProperty("--card-art", `url('${artworkForLanguage(item.originalLanguage, item.titleEn || item.titleCn, index)}')`);
+      const titleCn = item.titleCn || item.title || "";
+      const titleEn = item.titleEn || "";
+      card.style.setProperty("--card-art", `url('${artworkForLanguage(item.originalLanguage, titleEn || titleCn, index)}')`);
       card.innerHTML = `
         <div class="rank">1</div>
         <div>
-          <h3 class="paper-title" contenteditable="true"><span class="title-cn">${escapeHtml(item.titleCn)}</span><span class="title-en">${escapeHtml(item.titleEn)}</span></h3>
-          <div class="meta"><span>${escapeHtml(item.author)}</span><span>${escapeHtml(item.venue)}</span><span>${escapeHtml(item.date)}</span></div>
+          <h3 class="paper-title" contenteditable="true"><span class="title-cn">${escapeHtml(titleCn)}</span><span class="title-en">${escapeHtml(titleEn)}</span></h3>
+          <div class="meta"><span>${escapeHtml(item.author || "")}</span><span>${escapeHtml(item.venue || "")}</span><span>${escapeHtml(item.date || "")}</span></div>
           <div class="tags">${tagMarkup(displayTags)}</div>
           ${item.abstract ? `<p class="abstract" contenteditable="true">${escapeHtml(item.abstract)}</p>` : ""}
         </div>
@@ -2581,12 +2617,13 @@
     function importLiteraturePapers() {
       importedLiteraturePapers.forEach((item, index) => {
         if (papers.some((paper) => paper.id === item.id)) return;
+        item.tags = item.tags || [];
         const card = createImportedCard(item, index);
         papers.push({
           id: item.id,
           card,
-          title: item.titleCn,
-          titleEn: item.titleEn,
+          title: item.titleCn || item.title || "",
+          titleEn: item.titleEn || "",
           originalLanguage: item.originalLanguage,
           author: item.author,
           venue: item.venue,
@@ -2598,7 +2635,7 @@
           historicalPeriod: item.historicalPeriod || "通史/跨时期",
           regions: item.regions || [],
           themes: item.themes || item.tags || [],
-          tags: item.tags,
+          tags: item.tags || [],
           category: item.category,
           abstract: item.abstract,
           motivation: item.motivation,
@@ -3254,9 +3291,25 @@
       });
     });
 
-    papers.length = 0;
-    importLiteraturePapers();
-    render();
+    async function initializeLibrary() {
+      try {
+        const response = await fetch("/api/literatures");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        importedLiteraturePapers = payload.items || [];
+        backendState.online = true;
+        backendState.favoriteIds = payload.favoriteIds || [];
+        backendState.historyIds = payload.historyIds || [];
+      } catch {
+        backendState.online = false;
+      }
+      papers.length = 0;
+      importLiteraturePapers();
+      render();
+      toast(backendState.online ? "已连接本地文献数据库" : "正在使用静态内置数据");
+    }
+
+    initializeLibrary();
   </script>
 </body>
 </html>

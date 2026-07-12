@@ -4,6 +4,7 @@ import https from "node:https";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { db, upsertLiterature } from "./server/db.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const databasePath = process.env.LITERATURE_DATABASE_HTML || path.join(scriptDir, "文献数据库前端.html");
@@ -704,8 +705,21 @@ const imported = (await Promise.all([...latestByKey.values()].map(async (item) =
   };
 }))).filter(Boolean);
 
+db.exec("BEGIN");
+try {
+  for (const item of imported) upsertLiterature(item);
+  db.prepare(`
+    INSERT INTO import_jobs (source, imported_count, status, message, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(briefingRoot, imported.length, "ok", "Imported from daily briefing sync", Date.now());
+  db.exec("COMMIT");
+} catch (error) {
+  db.exec("ROLLBACK");
+  throw error;
+}
+
 const html = fs.readFileSync(databasePath, "utf8");
-const importedBlockPattern = /const importedLiteraturePapers = [\s\S]*?\n\s*const papers =/;
+const importedBlockPattern = /(?:const|let) importedLiteraturePapers = [\s\S]*?\n\s*(?:const|let) papers =/;
 
 if (!importedBlockPattern.test(html)) {
   throw new Error("没有找到数据库中的 importedLiteraturePapers 区块。");
@@ -713,8 +727,8 @@ if (!importedBlockPattern.test(html)) {
 
 const next = html.replace(
   importedBlockPattern,
-  `const importedLiteraturePapers = ${JSON.stringify(imported, null, 6).replace(/\n/g, "\n    ")};\n\n    const papers =`
+  `let importedLiteraturePapers = ${JSON.stringify(imported, null, 6).replace(/\n/g, "\n    ")};\n\n    let papers =`
 );
 
 fs.writeFileSync(databasePath, next);
-console.log(`已同步 ${imported.length} 条文献到 ${databasePath}`);
+console.log(`已同步 ${imported.length} 条文献到 SQLite，并更新 ${databasePath}`);

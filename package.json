@@ -1,0 +1,15 @@
+{
+  "name": "literature-database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --no-warnings server/index.mjs",
+    "start": "node --no-warnings server/index.mjs",
+    "db:init": "node --no-warnings scripts/migrate-html-data.mjs",
+    "check": "node --no-warnings scripts/check-api.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

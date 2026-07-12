@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 literature database/
 literature-cache/
+data/

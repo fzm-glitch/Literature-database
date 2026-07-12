@@ -12,11 +12,27 @@
 ## 当前结构
 
 - `文献数据库前端.html`：静态前端原型。
+- `server/`：本地 HTTP 服务和 SQLite 数据访问层。
+- `scripts/migrate-html-data.mjs`：把 HTML 中的内置文献迁入 SQLite。
 - `sync-daily-briefing-literature.mjs`：从每日简报归档同步材料。
 - `extract-pdf-text.py`：PDF 全文抽取。
 - `docs/daily-briefing-skill.md`：自动化 skill 规则副本。
 - `assets/ink/`：水墨插画素材。
+- `data/literature.db`：本地 SQLite 数据库，已被 `.gitignore` 忽略。
 - `literature-cache/`：本地 PDF/文本缓存，已被 `.gitignore` 忽略。
+
+## 本地服务
+
+当前项目已经具备第一版本地后端：
+
+- 启动：`npm run dev`
+- 初始化种子数据：`npm run db:init`
+- 默认地址：`http://127.0.0.1:8765/`
+- 默认数据库：`data/literature.db`
+
+PostgreSQL 和 MySQL 客户端在本机存在，但服务未运行。为了保证个人本地系统每天可自动启动，当前默认使用 Node 22 自带的 SQLite 能力，不依赖外部数据库守护进程。
+
+前端会优先请求 `/api/literatures`。如果本地服务不可用，则回退到 HTML 内置静态数据。
 
 ## 入库数据结构
 
@@ -84,8 +100,9 @@
 
 ## 后端改造建议
 
-1. 将 `importedLiteraturePapers` 拆到数据库，例如 SQLite/PostgreSQL。
-2. 增加 PDF 缓存服务，统一下载、转存、转换和校验。
-3. 增加文本抽取服务，为 GPT 问答提供全文上下文。
-4. 对拒绝 iframe 的远程来源，后端下载后由本平台提供 PDF 预览。
-5. 保留原始 sourceUrl，用于学生核验材料出处。
+1. 已完成第一步：将当前内置文献迁入 SQLite，并提供文献列表、详情、收藏和浏览历史 API。
+2. 下一步：将 `sync-daily-briefing-literature.mjs` 改为直接写 SQLite，而不是改写 HTML。
+3. 增加 PDF 缓存服务，统一下载、转存、转换和校验。
+4. 增加文本抽取服务，为 GPT 问答提供全文上下文。
+5. 对拒绝 iframe 的远程来源，后端下载后由本平台提供 PDF 预览。
+6. 保留原始 sourceUrl，用于学生核验材料出处。
